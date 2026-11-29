@@ -1236,8 +1236,7 @@ Terminal=false
 fn already_running(show: impl Fn() + Send + 'static) -> bool {
     use std::io::{Read, Write};
     use std::net::{Ipv4Addr, TcpListener, TcpStream};
-    const ASK: &[u8; 16] = b"sc-desktop show
-";
+    const ASK: &[u8; 16] = b"sc-desktop show\n";
     let file = data_dir().join("instance");
     let port = std::fs::read_to_string(&file).ok().and_then(|p| p.trim().parse::<u16>().ok()).filter(|_| std::env::var_os("MULTI").is_none());
     if let Some(mut first) = port.and_then(|p| TcpStream::connect((Ipv4Addr::LOCALHOST, p)).ok()) {
@@ -1276,7 +1275,7 @@ fn styles_path() -> std::path::PathBuf {
 
 // The settings panel's choices; anything missing falls back to the default.
 fn load_settings() -> serde_json::Value {
-    let mut s = serde_json::json!({ "navButtons": true, "downloadButton": true, "downloadUseAccount": true, "minimizeToTray": true, "autoUpdate": true, "theme": "dark", "discord": true, "adblock": true, "lastfm": false });
+    let mut s = serde_json::json!({ "navButtons": true, "downloadButton": true, "downloadBarButton": true, "downloadUseAccount": true, "minimizeToTray": true, "autoUpdate": true, "theme": "dark", "discord": true, "adblock": true, "lastfm": false });
     if let Some(saved) = std::fs::read_to_string(data_dir().join("settings.json"))
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())

@@ -297,6 +297,8 @@
           <div class="buttons"><button class="btn" data-dl-open>Open folder</button></div>
           <label class="row"><span>Download buttons</span><span class="toggle"><input type="checkbox" data-setting="downloadButton"><span class="slider"></span></span></label>
           <p class="hint">Off hides them under tracks, albums and playlists and in the window bar.</p>
+          <label class="row"><span>Downloads in window bar</span><span class="toggle"><input type="checkbox" data-setting="downloadBarButton"><span class="slider"></span></span></label>
+          <p class="hint">Off hides the button; the list opens by itself when a download starts.</p>
           <label class="row"><span>Download with my account</span><span class="toggle"><input type="checkbox" data-setting="downloadUseAccount"><span class="slider"></span></span></label>
           <p class="hint">Signed in, Go+ tracks download in full; off, they come as 30-second previews.</p>
           <label class="field"><span>File name</span><input class="textInput" data-setting="downloadTemplate" placeholder="%(uploader)s - %(title)s.%(ext)s" spellcheck="false"></label>
@@ -650,12 +652,12 @@
     for (const el of [bar, panel]) for (const t of ['keydown', 'keypress', 'keyup']) el.addEventListener(t, e => e.stopPropagation());
 
     // --- Settings: saved by the Rust side (settings.json).
-    const settings = { navButtons: true, downloadButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true };
+    const settings = { navButtons: true, downloadButton: true, downloadBarButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true };
     if (window.__appVersion) panel.querySelector('.pocVersion').textContent = `This is version ${window.__appVersion}.`;
     const darkQuery = matchMedia('(prefers-color-scheme: dark)');
     function applySettings() {
       $('.navigation-controls').classList.toggle('hidden', !settings.navButtons);
-      $('.pocDlBtn').hidden = !settings.downloadButton;
+      $('.pocDlBtn').hidden = !settings.downloadButton || !settings.downloadBarButton;
       document.documentElement.classList.toggle('poc-nodl', !settings.downloadButton);
       const dark = settings.theme === 'system' ? darkQuery.matches : settings.theme !== 'light';
       const oled = settings.theme === 'oled';
@@ -719,10 +721,13 @@
       done: join(t.size ? bytes(t.size) : '', t.quality?.label),
     })[t.status] || t.status;
     const expanded = new Set();
-    let lastItems = [];
+    let lastItems = [], lastRunning = 0;
     window.__downloads = items => {
       lastItems = items;
       const running = items.filter(isActive).length;
+      // no bar button: the list opens when a download starts
+      if (running > lastRunning && dlPanel.hidden && $('.pocDlBtn').hidden) toggleDownloads(true);
+      lastRunning = running;
       dlBadge.hidden = !running;
       dlBadge.textContent = running;
       dlList.replaceChildren(...items.map(it => {
