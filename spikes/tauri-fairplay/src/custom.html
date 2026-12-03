@@ -46,7 +46,8 @@
   .pocShare { display: flex; gap: 8px; align-items: center; }
   /* Edit playlist, laid out as soundcloud.com's: cover left, fields right, paired rows */
   .pocEdit__basic { display: flex; gap: 24px; }
-  .pocEdit__cover { width: 260px; height: 260px; flex: none; background: #333 center/cover; }
+  .pocEdit__cover { width: 260px; height: 260px; flex: none; background: #333 center/cover; border: 0; padding: 0 0 12px; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
+  .pocEdit__cover span { padding: 4px 10px; border-radius: 3px; background: rgba(0, 0, 0, .7); color: #fff; }
   .pocEdit__fields { flex: 1; min-width: 0; }
   .pocEdit__pair { display: flex; gap: 16px; }
   .pocEdit__pair > * { flex: 1; min-width: 0; }
@@ -67,6 +68,8 @@
   .pocEdit__tracks .pocEdit__n { width: 2em; text-align: right; color: var(--secondary-color, #999); }
   .pocEdit__tracks .pocEdit__art { width: 30px; height: 30px; flex: none; background: #333 center/cover; }
   .pocEdit__tracks .pocEdit__name { flex: 1; min-width: 0; }
+  .pocEdit__link { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .pocEdit__link input { flex: 1; min-width: 0; }
   .pocEdit__footer { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 16px 0 24px; }
   .pocEdit__msg { margin-right: auto; }
   .pocShare input[readonly] { flex: 1; min-width: 0; }
@@ -1332,7 +1335,7 @@
         ${tab === '' ? '<h3 class="userstream__header sc-px-2x sc-py-1x sc-mt-2x sc-text-h2">Recent</h3>' : ''}<div class="userStream__list">${tab === 'albums' || tab === 'sets' ? '<div class="badgeList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="plist"></ul></div>' : '<ul class="soundList sc-list-nostyle" id="plist"></ul>'}</div><div class="lazyLoadingList__sentinel"></div></div></div></div></div>
         <div class="l-sidebar-right l-user-sidebar-right"><div class="userSidebar sc-clearfix" id="profSidebar"></div></div></div></div>`;
     $('profShare').onclick = () => openShare(u);
-    if (own) $('profEdit').onclick = () => window.ipc?.postMessage('open:' + u.permalink_url); // their Edit dialog lives on soundcloud.com
+    if (own) $('profEdit').onclick = () => openEditProfile(u);
     const list = $('plist');
     const fromStream = (page, first) => {
       const items = page.collection.filter(x => x.track && (x.type || 'track').startsWith('track'));
@@ -2090,15 +2093,33 @@
     };
   }
 
-  // Edit playlist: soundcloud.com's dialog, its Basic info and Tracks tabs.
-  // Saving PUTs only what changed, as Add to Playlist does ({playlist: {...}}).
-  // ponytail: the cover is shown, not replaceable (that's a multipart upload); add when wanted.
+  // The picture in the edit dialogs: clicking it picks a file, shown at once.
+  // Returns what to PUT once saving, as soundcloud.com does: the file itself,
+  // base64 in JSON ({ image_data }); nothing when no new picture was picked.
+  function pickImage(cover) {
+    const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg' });
+    file.style.display = 'none'; // not `hidden`: .pocEdit's input rule (display: block) overrides that
+    cover.after(file);
+    cover.onclick = () => file.click();
+    file.onchange = () => { if (file.files[0]) cover.style.backgroundImage = `url(${URL.createObjectURL(file.files[0])})`; };
+    return () => file.files[0] && new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok({ image_data: r.result.split(',')[1] });
+      r.onerror = () => no(r.error);
+      r.readAsDataURL(file.files[0]);
+    });
+  }
+  const coverButton = (url, cls = '') => `<button type="button" class="pocEdit__cover ${cls}" style="background-image:url(${esc(url)})"><span class="sc-type-small">Replace image</span></button>`;
+
+  // Edit playlist: soundcloud.com's dialog, its Basic info, Tracks and Metadata tabs.
+  // Saving PUTs only what changed, as Add to Playlist does ({playlist: {...}}),
+  // then the new cover, if one was picked, to the playlist's /artwork.
   function openEditPlaylist(p, tracks, cover) {
     const full = new Map(tracks.map(t => [t.id, t]));
     // every id the playlist holds, including ones the page couldn't load, so saving never drops them
     const startIds = (p.tracks || []).map(t => t.id);
     const day = (p.release_date || '').slice(0, 10);
-    const was = { title: p.title || '', permalink: p.permalink || '', set_type: p.set_type || '', release_date: day, genre: p.genre || '', tag_list: p.tag_list || '', description: p.description || '', sharing: p.sharing || 'public' };
+    const was = { title: p.title || '', permalink: p.permalink || '', set_type: p.set_type || '', release_date: day, genre: p.genre || '', tag_list: p.tag_list || '', description: p.description || '', sharing: p.sharing || 'public', label_name: p.label_name || '', purchase_url: p.purchase_url || '', purchase_title: p.purchase_title || '' };
     const types = [['', 'Playlist'], ['album', 'Album'], ['ep', 'EP'], ['single', 'Single'], ['compilation', 'Compilation']];
     const input = 'textfield__input sc-input sc-input-medium';
     const field = (label, inner, req) => `<div class="textfield sc-mb-2x"><label class="textfield__label sc-type-small sc-text-h4"><span>${label}${req ? ' <span class="pocEdit__required">*</span>' : ''}</span><div class="textfield__inputWrapper">${inner}</div></label></div>`;
@@ -2108,9 +2129,9 @@
         <span class="pocEdit__name sc-truncate sc-text-h4">${t ? `<span class="sc-text-secondary">${esc(t.user?.username)} – </span>${esc(t.title)}` : '<span class="sc-text-secondary">Unavailable track</span>'}</span>
         <button type="button" data-remove class="sc-button sc-button-secondary sc-button-small sc-button-icon" title="Remove from playlist" aria-label="Remove from playlist"><div>${icon('close')}</div></button></li>`;
     };
-    const m = openModal(['Basic info', 'Tracks'], `<form class="pocEdit">
+    const m = openModal(['Basic info', 'Tracks', 'Metadata'], `<form class="pocEdit">
       <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane><div class="pocEdit__basic">
-        <div class="pocEdit__cover" style="background-image:url(${esc(cover)})"></div>
+        ${coverButton(cover)}
         <div class="pocEdit__fields">
           ${field('Title', `<input name="title" class="${input}" required maxlength="100" value="${esc(was.title)}">`, true)}
           ${field('Permalink', `<div class="pocEdit__permalink"><span>soundcloud.com/${esc(p.user?.permalink)}/sets/</span><input name="permalink" class="${input}" required pattern="[a-z0-9_\-]+" title="Lowercase letters, numbers, - and _" value="${esc(was.permalink)}"></div>`, true)}
@@ -2127,12 +2148,18 @@
         </div></div>
       </section>
       <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane hidden><p class="sc-text-secondary sc-type-small sc-mb-1x">Drag tracks to reorder them.</p><ul class="pocEdit__tracks sc-list-nostyle">${startIds.map(row).join('')}</ul></section>
+      <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane hidden>
+        ${field('Record label', `<input name="label_name" class="${input}" maxlength="100" value="${esc(was.label_name)}">`)}
+        <div class="pocEdit__pair">
+          ${field('Buy link', `<input name="purchase_url" class="${input}" placeholder="Where to buy or stream it" value="${esc(was.purchase_url)}">`)}
+          ${field('Buy link title', `<input name="purchase_title" class="${input}" maxlength="100" placeholder="Buy" value="${esc(was.purchase_title)}">`)}</div></section>
       <div class="pocEdit__footer"><span class="pocEdit__msg sc-text-secondary sc-type-small"><span class="pocEdit__required">*</span> Required fields</span>
         <button type="button" data-cancel class="sc-button sc-button-secondary sc-button-medium">Cancel</button>
         <button type="submit" class="sc-button sc-button-cta sc-button-primary sc-button-medium">Save changes</button></div></form>`, 800);
     const form = m.querySelector('form'), list = m.querySelector('.pocEdit__tracks'), msg = m.querySelector('.pocEdit__msg');
     const tabs = m.querySelectorAll('.tabs__tab'), panes = m.querySelectorAll('[data-pane]');
     tabs.forEach((a, k) => a.onclick = () => { tabs.forEach((b, j) => b.classList.toggle('active', j === k)); panes.forEach((x, j) => x.hidden = j !== k); });
+    const image = pickImage(m.querySelector('.pocEdit__cover'));
     const number = () => [...list.children].forEach((li, k) => li.querySelector('.pocEdit__n').textContent = k + 1);
     number();
     list.onclick = e => { const b = e.target.closest('[data-remove]'); if (b) { b.closest('li').remove(); number(); } };
@@ -2160,6 +2187,9 @@
       // the fields' own values (FormData would turn the description's line breaks into CRLF)
       for (const k of Object.keys(was)) { const v = form.elements[k].value; if (v !== was[k]) body[k] = v; }
       if ('release_date' in body) body.release_date = body.release_date ? body.release_date + 'T00:00:00Z' : null;
+      // as theirs: an emptied buy link or title is null, and a link gets a scheme
+      if ('purchase_title' in body) body.purchase_title = body.purchase_title.trim() || null;
+      if ('purchase_url' in body) { const v = body.purchase_url.trim(); body.purchase_url = v ? (/^[a-z]+:/i.test(v) ? v : 'https://' + v) : null; }
       const ids = [...list.children].map(li => Number(li.dataset.id));
       const save = form.querySelector('[type=submit]');
       save.disabled = true; msg.textContent = 'Saving…';
@@ -2170,11 +2200,107 @@
           if (now.join() !== startIds.join()) throw new Error('its tracks changed elsewhere; close this and open Edit again');
           body.tracks = ids;
         }
-        if (!Object.keys(body).length) return closeModal();
-        await api(`/playlists/${p.id}`, {}, true, 'PUT', { playlist: body });
+        const picture = await image();
+        if (!Object.keys(body).length && !picture) return closeModal();
+        if (Object.keys(body).length) await api(`/playlists/${p.id}`, {}, true, 'PUT', { playlist: body });
+        if (picture) await api(`/playlists/soundcloud:playlists:${p.id}/artwork`, {}, true, 'PUT', picture);
         closeModal();
         // a new permalink is a new address
         if (body.permalink) go(`${p.user?.permalink}/sets/${body.permalink}`); else route();
+      } catch (err) { msg.textContent = 'Couldn’t save: ' + err.message; save.disabled = false; }
+    };
+  }
+
+  // Edit profile: soundcloud.com's dialog. As theirs saves: PUT /me with the
+  // fields as JSON (no wrapper), the links as one POST of the whole list, and
+  // a new avatar as the playlist's cover goes, to /me/profile/avatar.
+  function openEditProfile(u) {
+    const was = { username: u.username || '', permalink: u.permalink || '', first_name: u.first_name || '', last_name: u.last_name || '', city: u.city || '', country_code: u.country_code || '', description: u.description || '' };
+    const regionName = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+    const countries = [];
+    for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+      const c = String.fromCharCode(a, b), name = regionName.of(c);
+      // ISO countries only: no groupings, private-use, retired or non-ISO codes
+      if (name && !/^(EU|EZ|UN|Q[M-Z]|X[A-Z]|ZZ|AN|BU|CS|DD|FX|SU|TP|YU|ZR|AC|CP|DG|EA|IC|TA)$/.test(c)) countries.push([c, name]);
+    }
+    countries.sort((x, y) => x[1].localeCompare(y[1]));
+    const input = 'textfield__input sc-input sc-input-medium';
+    const field = (label, inner, req) => `<div class="textfield sc-mb-2x"><label class="textfield__label sc-type-small sc-text-h4"><span>${label}${req ? ' <span class="pocEdit__required">*</span>' : ''}</span><div class="textfield__inputWrapper">${inner}</div></label></div>`;
+    const linkRow = (w = {}) => `<div class="pocEdit__link"><input name="url" class="${input}" placeholder="Web or email address" value="${esc(w.url)}"><input name="title" class="${input}" placeholder="Short title" value="${esc(w.title)}">
+      <button type="button" data-remove class="sc-button sc-button-secondary sc-button-small sc-button-icon" title="Remove link" aria-label="Remove link"><div>${icon('close')}</div></button></div>`;
+    const m = openModal(['Edit your profile', 'Links'], `<form class="pocEdit">
+      <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane><div class="pocEdit__basic">
+        ${coverButton((u.avatar_url || '').replace('-large.', '-t500x500.'), 'image__rounded')}
+        <div class="pocEdit__fields">
+          ${field('Display name', `<input name="username" class="${input}" required maxlength="50" value="${esc(was.username)}">`, true)}
+          ${field('Profile URL', `<div class="pocEdit__permalink"><span>soundcloud.com/</span><input name="permalink" class="${input}" required pattern="[a-z0-9_\-]+" title="Lowercase letters, numbers, - and _" value="${esc(was.permalink)}"></div>`, true)}
+          <div class="pocEdit__pair">
+            ${field('First name', `<input name="first_name" class="${input}" maxlength="35" value="${esc(was.first_name)}">`)}
+            ${field('Last name', `<input name="last_name" class="${input}" maxlength="35" value="${esc(was.last_name)}">`)}</div>
+          <div class="pocEdit__pair">
+            ${field('City', `<input name="city" class="${input}" maxlength="35" value="${esc(was.city)}">`)}
+            ${field('Country', `<select name="country_code" class="${input}"><option value=""></option>${countries.map(([c, n]) => `<option value="${c}"${c === was.country_code ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`)}</div>
+          ${field('Bio', `<textarea name="description" rows="4" class="${input}" placeholder="Tell the world a little bit about yourself">${esc(was.description)}</textarea>`)}
+        </div></div>
+      </section>
+      <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane hidden><p class="sc-text-secondary sc-type-small sc-mb-1x">Add links to your website and social profiles.</p>
+        <div class="pocEdit__links"><p class="sc-text-secondary">Loading…</p></div>
+        <button type="button" data-add class="sc-button sc-button-secondary sc-button-small">Add link</button></section>
+      <div class="pocEdit__footer"><span class="pocEdit__msg sc-text-secondary sc-type-small"><span class="pocEdit__required">*</span> Required fields</span>
+        <button type="button" data-cancel class="sc-button sc-button-secondary sc-button-medium">Cancel</button>
+        <button type="submit" class="sc-button sc-button-cta sc-button-primary sc-button-medium">Save changes</button></div></form>`, 800);
+    const form = m.querySelector('form'), links = m.querySelector('.pocEdit__links'), msg = m.querySelector('.pocEdit__msg');
+    const tabs = m.querySelectorAll('.tabs__tab'), panes = m.querySelectorAll('[data-pane]');
+    tabs.forEach((a, k) => a.onclick = () => { tabs.forEach((b, j) => b.classList.toggle('active', j === k)); panes.forEach((x, j) => x.hidden = j !== k); });
+    // The links list as the form holds it (empty rows dropped), to compare and to send.
+    const readLinks = () => [...links.querySelectorAll('.pocEdit__link')].map(r => ({ url: r.querySelector('[name=url]').value.trim(), title: r.querySelector('[name=title]').value.trim() })).filter(w => w.url || w.title);
+    const image = pickImage(m.querySelector('.pocEdit__cover'));
+    let wasLinks = null; // null until loaded: links are left alone if they never load
+    api(`/users/soundcloud:users:${u.id}/web-profiles`).then(web => {
+      links.innerHTML = web.map(linkRow).join('') || linkRow();
+      wasLinks = JSON.stringify(readLinks());
+    }, err => { links.innerHTML = `<p class="sc-text-secondary">Couldn’t load your links: ${esc(err.message)}</p>`; });
+    m.querySelector('[data-add]').onclick = () => links.insertAdjacentHTML('beforeend', linkRow());
+    links.onclick = e => e.target.closest('[data-remove]')?.closest('.pocEdit__link').remove();
+    m.querySelector('[data-cancel]').onclick = closeModal;
+    // SoundCloud's network names, matched on the domain; anything else is a "personal" link.
+    const NETWORKS = 'bandcamp bandsintown beatport discogs facebook flickr freesound hypem instagram mixcloud myspace pinterest reverbnation snapchat songkick soundcloud spotify tumblr twitter vimeo wordpress youtube'.split(' ');
+    const network = url => {
+      if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(url)) return 'email';
+      try {
+        const name = new URL(url).hostname.split('.').slice(-2)[0];
+        return { last: 'lastfm', lastfm: 'lastfm', linktr: 'linktree', vk: 'vkontakte' }[name] || (NETWORKS.includes(name) ? name : 'personal');
+      } catch { return 'personal'; }
+    };
+    let warned = false;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const body = {};
+      for (const k of Object.keys(was)) { const v = form.elements[k].value; if (v !== was[k]) body[k] = v; }
+      const web = readLinks();
+      const linksChanged = wasLinks !== null && JSON.stringify(web) !== wasLinks;
+      if (!Object.keys(body).length && !linksChanged && !image()) return closeModal();
+      if (web.some(w => !w.url)) { msg.textContent = 'Each link needs a web or email address.'; return; }
+      // theirs asks first, as changing a verified account's name puts the badge at risk (no confirm() here: a second click confirms)
+      if (u.verified && 'username' in body && !warned) { warned = true; msg.textContent = 'Changing your display name puts your verified status at risk. Save again to go ahead.'; return; }
+      const save = form.querySelector('[type=submit]');
+      save.disabled = true; msg.textContent = 'Saving…';
+      try {
+        if (linksChanged) await api(`/users/soundcloud:users:${u.id}/web-profiles`, {}, true, 'POST', web.map(w => {
+          const url = w.url.includes('@') || /^[a-z]+:/i.test(w.url) ? w.url : 'https://' + w.url;
+          return { url, title: w.title, network: network(url) };
+        }));
+        if (Object.keys(body).length) { await api('/me', {}, true, 'PUT', body); Object.assign(me, body); }
+        const picture = await image();
+        if (picture) {
+          await api('/me/profile/avatar', {}, true, 'PUT', picture);
+          // the reply isn't read here, so ask for the new address (SoundCloud may take a moment to resize it)
+          me.avatar_url = (await api('/me')).avatar_url;
+          $('meAvatar').style.backgroundImage = `url(${me.avatar_url})`;
+        }
+        closeModal();
+        // a new profile URL is a new address
+        if (body.permalink) go(body.permalink); else route();
       } catch (err) { msg.textContent = 'Couldn’t save: ' + err.message; save.disabled = false; }
     };
   }
