@@ -30,6 +30,8 @@
   /* SoundCloud's generic buttons align to the top; their player centres these
      with a rule from a module our collected pages don't load. */
   .playControls__elements > .playControls__control { align-self: center; }
+  /* SoundCloud colours repeat-all and repeat-one alike and swaps the icon from JS; mark repeat-one ourselves. */
+  .repeatControl.m-one::after { content: '1'; position: absolute; top: 0; right: 1px; font: 700 9px/1 sans-serif; color: #f50; color: var(--special-color); }
   /* Our "Next up" rows (SoundCloud's queue items aren't on the collected pages). */
   .pocQueue__item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
   .pocQueue__item:hover, .pocQueue__item.m-playing { background: rgba(var(--primary-rgb), .08); }
