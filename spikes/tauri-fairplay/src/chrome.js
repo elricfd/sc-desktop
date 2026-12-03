@@ -68,6 +68,9 @@
       .l-fluid-fixed .l-sidebar-right, .l-fluid-fixed .l-sidebar-right > * { width: 300px !important; box-sizing: border-box; }
       .l-fluid-fixed .l-main { margin-right: 300px !important; }
     }
+    /* An app, not a document: drags don't highlight the page; fields still select. */
+    body { -webkit-user-select: none; user-select: none; }
+    input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
     /* A track's plays/comments sat over its buttons (more of them with ours): they wrap below instead. */
     .sound__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; }
     .sound__footer .sound__soundActions { float: none; }

@@ -150,6 +150,17 @@ fn soundcloud_url(url: &str) -> bool {
 }
 
 fn main() -> wry::Result<()> {
+    // GTK3 on GNOME Wayland gets no refresh interval and falls back to 60 Hz;
+    // under XWayland it follows the monitor (240 Hz measured), equally sharp.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        unsafe { std::env::set_var("GDK_BACKEND", "x11") }; // before any thread starts
+    }
+    // GTK names the window (X11 WM_CLASS, Wayland app id) after this; GNOME
+    // matches it to soundcloud-rust.desktop by that name. StartupWMClass alone
+    // did not match on GNOME 51.
+    #[cfg(target_os = "linux")]
+    gtk::glib::set_prgname(Some("soundcloud-rust"));
     #[cfg(target_os = "linux")]
     goplus::prepare_env();
     #[cfg(target_os = "linux")]
@@ -1213,7 +1224,7 @@ Name=SoundCloud
 Exec=\"{}\"
 Icon={}
 Categories=AudioVideo;Audio;Music;
-StartupWMClass=fairplay-spike
+StartupWMClass=soundcloud-rust
 Terminal=false
 ",
         appimage.to_string_lossy(),

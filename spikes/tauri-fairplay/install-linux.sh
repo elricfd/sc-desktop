@@ -24,7 +24,7 @@ Comment=SoundCloud in the Rust client, with Go+
 Exec=env UI=custom $prefix/bin/fairplay-spike
 Icon=soundcloud-rust
 Categories=AudioVideo;Audio;Music;
-StartupWMClass=fairplay-spike
+StartupWMClass=soundcloud-rust
 Terminal=false
 EOF
 update-desktop-database "$share/applications" 2>/dev/null || true

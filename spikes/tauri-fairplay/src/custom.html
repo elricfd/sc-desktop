@@ -11,7 +11,14 @@
 <style>
   /* Only what SoundCloud's CSS doesn't cover for our markup. */
   body { margin: 0; }
+  /* An app, not a document: drags don't highlight the page; fields still select. */
+  body { -webkit-user-select: none; user-select: none; }
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
   #app > .l-container.l-content { padding-top: 48px; padding-bottom: 60px; }
+  /* The followers' hover card: SoundCloud's .dialog sizes it from script. */
+  .pocUserCard { box-sizing: border-box; width: 162px; padding: 16px; z-index: 1000; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+  .pocUserCard__bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+  .pocUserCard__bio[hidden] { display: none; }
   svg.ic { width: 100%; height: 100%; fill: currentColor; display: block; }
   /* Sized by SoundCloud's CSS once harvested; before that (a first launch) 100% of nothing is huge. */
   #muteIcon { width: 16px; height: 16px; }
@@ -570,6 +577,8 @@
   paintIcons();
 
   let clientId = store.get('clientId'), appId = store.get('appId') || '46941';
+  // soundcloud.com's follow secret, read from their bundle with the client_id; this is its value on 2026-12-03.
+  let followSecret = store.get('followSecret') || '5Dpr3ubBw8LFtbvQcd4Hx6hU';
   let queue = [], order = [], pos = -1, hls = null, me = null, nextLikes = null;
   let likedIds = new Set(), repostedIds = new Set(), followingIds = new Set(), shuffle = false, repeat = 'none', dragging = false, seekPending = null;
   // Playlist likes/reposts by id, system playlist (station, mix) likes by urn.
@@ -596,6 +605,8 @@
       if (id) {
         clientId = id[1]; appId = js.match(/client_application_id:(\d+)/)?.[1] || appId;
         store.set('clientId', clientId); store.set('appId', appId);
+        const fs = js.match(/__FOLLOWS_SIGNATURE_SECRET__="(\w+)"/);
+        if (fs) store.set('followSecret', followSecret = fs[1]);
         return;
       }
     }
@@ -731,13 +742,32 @@
     const headers = token ? { Authorization: 'OAuth ' + token } : {};
     const form = body instanceof URLSearchParams; // sent form-encoded, as their Backbone models save
     if (body && !form) headers['Content-Type'] = 'application/json';
-    const r = await fetch(u, { method, headers, body: form ? body : body && JSON.stringify(body) });
+    // Writes carry the .soundcloud.com cookies: the datadome one is what solving its captcha earns.
+    const r = await fetch(u, { method, headers, body: form ? body : body && JSON.stringify(body), credentials: method === 'GET' ? 'same-origin' : 'include' });
     // SoundCloud's oauth_token lasts a day; loading their home page (in
     // refreshFromSite) renews the cookie, so read it only after that.
     if (r.status === 401 && retry) { await refreshFromSite(); token = readToken(); return api(path, params, false, method, body); }
-    if (!r.ok) throw new Error(`${method} ${u.pathname} → ${r.status}`);
+    if (!r.ok) {
+      const text = await r.text().catch(() => '');
+      // SoundCloud's bot check wants a captcha: DataDome's script shows it; ask again once you've solved it.
+      if (r.status === 403 && retry && text.includes('captcha-delivery') && await captchaPassed()) return api(path, params, false, method, body);
+      throw new Error(`${method} ${u.pathname} → ${r.status} ${text.slice(0, 300)}`);
+    }
     return method === 'GET' ? r.json() : null;
   }
+  // DataDome, SoundCloud's bot check, set up as soundcloud.com sets it up: its
+  // script watches API replies and shows the captcha when one is asked for.
+  window.ddjskey = '7FC6D561817844F25B65CDD97F28A1';
+  window.ddoptions = { ajaxListenerPath: ['soundcloud.com', 'soundcloud.io'], endpoint: 'https://dwt.soundcloud.com/js/', disableAutoRefreshOnCaptchaPassed: true, enableTagEvents: true };
+  document.head.append(Object.assign(document.createElement('script'), { src: 'https://dwt.soundcloud.com/tags.js', async: true, onerror: () => log('datadome script failed to load') }));
+  for (const ev of ['dd_blocked', 'dd_response_passed', 'dd_response_error']) addEventListener(ev, () => log(ev));
+  // True once the captcha is solved; false on its error, after 3 minutes, or without DataDome's script.
+  const captchaPassed = () => new Promise(res => {
+    if (!window.dataDomeOptions) { log('captcha: datadome not set up'); return res(false); }
+    const off = new AbortController(), done = ok => { off.abort(); clearTimeout(t); res(ok); }, t = setTimeout(done, 180000, false);
+    addEventListener('dd_response_passed', () => done(true), { signal: off.signal });
+    addEventListener('dd_response_error', () => done(false), { signal: off.signal });
+  });
   // All ids of a SoundCloud "ids" collection, following next_href.
   async function allIds(path) {
     const ids = new Set();
@@ -1194,6 +1224,58 @@
   const PROFILE_EMBED_TABS = new Set(['followers', 'following', 'likes', 'comments', 'vinyl-store']);
   // Profile stats: exact below 10K, then cut (not rounded) to one decimal, as SoundCloud does (75,997 is 75.9K).
   const statNum = n => n >= 1e6 ? Math.floor(n / 1e5) / 10 + 'M' : n >= 1e4 ? Math.floor(n / 100) / 10 + 'K' : (n || 0).toLocaleString();
+  // A profile's followers, the ones you follow first: soundcloud.com merges the same two lists.
+  async function profileFollowers(id) {
+    const get = path => api(path, { limit: 9 }).then(r => r.collection, () => []);
+    const [mine, all] = await Promise.all([get(`/users/${id}/followers/followed_by/${me.id}`), get(`/users/${id}/followers`)]);
+    return { collection: [...new Map([...mine, ...all].map(x => [x.id, x])).values()].slice(0, 9) };
+  }
+  // soundcloud.com's hover card on those avatars (their userDialogBadge in a .dialog): shown after
+  // 150 ms on one, gone 400 ms after the pointer leaves both it and the avatar.
+  let userCard = null, cardTimer = 0;
+  const closeUserCard = () => { clearTimeout(cardTimer); userCard?.remove(); userCard = null; };
+  const cardLater = (ms, fn) => { clearTimeout(cardTimer); cardTimer = setTimeout(fn, ms); };
+  const leaveUserCard = () => cardLater(400, closeUserCard);
+  function hoverUserCard(el, u) {
+    el.onmouseenter = () => userCard?.owner === el ? clearTimeout(cardTimer) : cardLater(150, () => el.isConnected && openUserCard(el, u));
+    el.onmouseleave = leaveUserCard;
+    el.onclick = closeUserCard;
+  }
+  function openUserCard(el, u) {
+    closeUserCard();
+    const d = userCard = document.createElement('div');
+    d.owner = el;
+    d.className = 'dialog dialog__centertop rounded pocUserCard';
+    let country = u.country_code || '';
+    try { if (country) country = new Intl.DisplayNames(['en'], { type: 'region' }).of(country); } catch {}
+    const address = [u.city, country].filter(Boolean).join(', ');
+    d.innerHTML = `<div class="dialog__arrow"></div><div class="dialog__content"><div class="userDialogBadge">
+      ${link(u.permalink, 'userDialogBadge__avatar', `<div class="image image__lightOutline sc-artwork image__rounded m-loaded" style="width:80px;height:80px">${artSpan((u.avatar_url || '').replace('-large.', '-t200x200.'), 'image__rounded')}</div>`)}
+      <div class="userDialogBadge__description sc-type-small sc-text-h4 sc-mb-1x">${link(u.permalink, 'sc-link-dark sc-link-primary sc-font', esc(u.username), `Visit ${u.username}’s profile`)}${u.verified ? ` <span class="verifiedBadge userDialogBadge__verifiedBadge" style="display:inline-block;width:14px;height:14px">${icon('verified')}</span>` : ''}</div>
+      <div class="userDialogBadge__stats sc-mb-1x"><ul class="sc-ministats-group">${ministat('sc-ministats-followers sc-link-secondary g-flex-row-centered', 'followers', u.followers_count, 'followers')}</ul></div>
+      ${address ? `<div class="userDialogBadge__address sc-mb-2x"><p class="sc-type-light sc-text-secondary sc-text-h4">${esc(address)}</p></div>` : ''}
+      <p class="pocUserCard__bio sc-type-light sc-text-secondary sc-text-captions sc-mb-2x"></p>
+      ${u.id === me.id ? '' : `<button type="button" data-follow="${u.id}" class="sc-button-follow sc-button sc-button-medium sc-button-cta sc-button-primary${followingIds.has(u.id) ? ' sc-button-selected' : ''}"><span class="sc-button-label">${followingIds.has(u.id) ? 'Following' : 'Follow'}</span></button>`}
+    </div></div>`;
+    d.onmouseenter = () => clearTimeout(cardTimer);
+    d.onmouseleave = leaveUserCard;
+    d.addEventListener('click', e => { if (e.target.closest('[data-href]')) closeUserCard(); });
+    document.body.append(d);
+    // Under the avatar, or over it when the player bar is in the way; the arrow stays on the avatar.
+    const place = () => {
+      const r = el.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight, mid = r.left + r.width / 2;
+      const left = Math.max(8, Math.min(mid - w / 2, document.documentElement.clientWidth - w - 8));
+      const under = r.bottom + 10 + h < innerHeight - 50 || r.top - 10 - h < 40;
+      d.classList.toggle('dialog__centertop', under); d.classList.toggle('dialog__centerbottom', !under);
+      d.style.left = left + scrollX + 'px';
+      d.style.top = (under ? r.bottom + 10 : r.top - 10 - h) + scrollY + 'px';
+      d.firstElementChild.style.left = mid - left - 4 + 'px';
+    };
+    const bio = text => { const p = d.querySelector('.pocUserCard__bio'); p.textContent = text || ''; p.hidden = !text; place(); };
+    bio(u.description);
+    // lists don't always carry the description: ask once per user
+    if (u.description === undefined) api(`/users/${u.id}`).then(x => { u.description = x.description || ''; if (userCard === d) bio(u.description); }).catch(e => log('user card: ' + e.message));
+  }
   // The right column: stats and web links, then the modules SoundCloud shows that have something in them.
   async function renderProfileSidebar(u, token) {
     const side = $('profSidebar'), own = u.id === me.id, pre = u.permalink + '/';
@@ -1206,7 +1288,7 @@
       u.likes_count ? api(`/users/${u.id}/track_likes`, { limit: 3 }).catch(() => none) : none,
       api(`/users/${u.id}/relatedartists`, { limit: 21 }).catch(() => none),
       u.followings_count ? api(`/users/${u.id}/followings`, { limit: 3 }).catch(() => none) : none,
-      !own && u.followers_count ? api(`/users/${u.id}/followers`, { limit: 9 }).catch(() => none) : none,
+      !own && u.followers_count ? profileFollowers(u.id) : none,
       api(`/users/${u.id}/comments`, { limit: 3 }).catch(() => none),
     ]);
     if (token !== viewToken) return;
@@ -1218,10 +1300,11 @@
     side.insertAdjacentHTML('beforeend',
       (likeTracks.length ? mod('likesModule', sidebarHeader(`${(u.likes_count || 0).toLocaleString()} likes`, 'View all', pre + 'likes') + '<div class="sidebarContent"><div class="soundBadgeList compact lazyLoadingList"><ul class="sc-list-nostyle sc-clearfix" id="profLikes"></ul></div></div>') : '')
       + (rel.list.length ? mod('relatedArtistsModule', sidebarHeader('Fans also like', 'Refresh').replace('sidebar__moreLink', 'sidebar__moreLink refresh-ra') + '<div class="sidebarContent"><div class="usersList user-badge lazyLoadingList"><ul class="usersList__list lazyLoadingList__list sc-list-nostyle" id="relatedList"></ul></div></div>') : '')
-      + (followers.collection.length ? mod('followersModule', sidebarHeader(`${statNum(u.followers_count)} followers`, 'View all', pre + 'followers') + userList('floating user-avatar-badge-hover', followers.collection, x => `<div class="g-avatar-badge userAvatarBadge"><div class="g-avatar-badge-body">${link(x.permalink, 'g-avatar-badge-avatar-link', `<div class="g-avatar-badge-avatar"><div class="image image__whiteOutline sc-artwork-6x sc-artwork image__rounded m-loaded">${artSpan((x.avatar_url || '').replace('-large.', '-t120x120.'), 'sc-artwork-6x image__rounded')}</div></div>`, x.username)}</div></div>`)) : '')
+      + (followers.collection.length ? mod('followersModule', sidebarHeader(`${statNum(u.followers_count)} followers`, 'View all', pre + 'followers') + userList('floating user-avatar-badge-hover', followers.collection, x => `<div class="g-avatar-badge userAvatarBadge"><div class="g-avatar-badge-body">${link(x.permalink, 'g-avatar-badge-avatar-link', `<div class="g-avatar-badge-avatar"><div class="image image__whiteOutline sc-artwork-6x sc-artwork image__rounded m-loaded">${artSpan((x.avatar_url || '').replace('-large.', '-t120x120.'), 'sc-artwork-6x image__rounded')}</div></div>`)}</div></div>`)) : '')
       + (followings.collection.length ? mod('followingsModule', sidebarHeader(`${(u.followings_count || 0).toLocaleString()} following`, 'View all', pre + 'following') + userList('user-badge', followings.collection, userBadge)) : '')
       + (comments.collection.some(c => c.track) ? mod('commentsModule', sidebarHeader('Latest Comments', 'View all', pre + 'comments') + `<div class="sidebarContent"><div class="commentBadgeList"><ul class="sc-list-nostyle sc-clearfix">${comments.collection.filter(c => c.track).map(c => `<li class="commentBadgeList__item sc-border-light-top sc-py-1x sc-px-2x sc-text-body"><div class="commentBadge"><div class="commentBadge__title sc-text-secondary sc-mb-1x"><div>on ${link(trackPath(c.track), 'sc-link-light sc-link-primary', esc(c.track.title))}</div></div><div class="commentBadge__body">${esc(c.body)}</div><span class="commentBadge__time sc-text-light sc-text-secondary">${timeTag(c.created_at)}</span></div></li>`).join('')}</ul></div></div>`) : ''));
     side.querySelectorAll('[data-external]').forEach(a => a.onclick = e => { e.preventDefault(); window.ipc?.postMessage('open:' + a.dataset.external); });
+    side.querySelectorAll('.followersModule .g-avatar-badge').forEach((el, k) => hoverUserCard(el, followers.collection[k]));
     if ($('relatedList')) {
       paintRelated();
       side.querySelector('.refresh-ra').onclick = e => { e.preventDefault(); rel.at = rel.at + 3 < rel.list.length ? rel.at + 3 : 0; paintRelated(); }; // Note: cycles the fetched 21, no refetch
@@ -2333,13 +2416,22 @@
   const togglePlaylistLike = id => toggleIn(playlistLikes, id, `/users/${me.id}/playlist_likes/${id}`, 'PUT', 'DELETE');
   const toggleSysLike = urn => toggleIn(sysLikes, urn, `/users/${me.id}/system_playlist_likes/${urn}`, 'PUT', 'DELETE');
   const togglePlaylistRepost = id => toggleIn(playlistReposts, id, `/me/playlist_reposts/${id}`, 'PUT', 'DELETE');
+  // soundcloud.com signs every follow (their sign(), version 1: a hash of the
+  // secret, client_id, both user ids and a word of the user agent); unsigned, it's refused.
+  function followSignature(uid) {
+    const ua = navigator.userAgent.split(/[ /]/);
+    const s = unescape(encodeURIComponent('1' + followSecret + clientId + followSecret + uid + me.id + ua[ua[0].length % ua.length]));
+    let h = 7996111;
+    for (let c = 0; c < s.length; c++) h = ((h >> 1) + ((h & 1) << 23) + s.charCodeAt(c)) & 16777215;
+    return '1:' + h.toString(16);
+  }
   async function toggleFollow(uid) {
     if (typeof uid !== 'number') { const t = current(); uid = t && (t.user_id ?? t.user?.id); }
     if (!uid || !me) return;
     const was = followingIds.has(uid);
     was ? followingIds.delete(uid) : followingIds.add(uid);
     paintSocial();
-    try { await api(`/me/followings/${uid}`, {}, true, was ? 'DELETE' : 'POST'); }
+    try { await api(`/me/followings/${uid}`, was ? {} : { signature: followSignature(uid) }, true, was ? 'DELETE' : 'POST'); }
     catch (e) { was ? followingIds.add(uid) : followingIds.delete(uid); paintSocial(); log('follow failed: ' + e.message); }
   }
 
@@ -2619,7 +2711,7 @@
     $('tabPath').textContent = search ? 'search?q=' + search : path;
     $('searchForm').q.value = search || '';
     $('refreshBtn').classList.add('refreshing');
-    closeMenu(); closeModal();
+    closeMenu(); closeModal(); closeUserCard();
     try {
       const { title = '', nav = '' } = (await render(path)) || {};
       if (path !== pathNow()) return;
@@ -3050,7 +3142,8 @@
     paintNav();
     await route();
     log(`first page shown ${Math.round(performance.now())} ms after load`);
-  })().catch(e => status('Error: ' + e.message));
+  // the window stays hidden until this (or main.rs's 5 s fallback)
+  })().catch(e => status('Error: ' + e.message)).finally(() => window.ipc?.postMessage('tab:drawn'));
 })();
 </script>
 </body>
