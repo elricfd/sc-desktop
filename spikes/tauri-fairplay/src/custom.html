@@ -2426,26 +2426,33 @@
     if (!t.media) t = queue[i] = (await api('/tracks', { ids: t.id }))[0];
     showBadge(t);
     renderQueue();
-    const full = t.media.transcodings.filter(x => !x.snipped);
     // Encrypted streams: FairPlay (cbc) in WKWebView, PlayReady (ctr) in WebView2,
     // whose Widevine SoundCloud's licence server refuses (403). Linux plays
     // Widevine (ctr) in Rust, so only for tracks without a clear stream.
     const encrypted = isMac ? 'cbc-encrypted-hls' : 'ctr-encrypted-hls';
-    const drmStream = full.find(x => x.format.protocol === encrypted);
-    const clearStream = full.find(x => x.format.protocol === 'progressive')
-      || full.find(x => x.format.protocol === 'hls' && /mp4a|mpeg/.test(x.format.mime_type));
-    const pick = isLinux ? clearStream || drmStream : drmStream || clearStream;
+    const playable = (list) => {
+      const drmStream = list.find(x => x.format.protocol === encrypted);
+      const clearStream = list.find(x => x.format.protocol === 'progressive')
+        || list.find(x => x.format.protocol === 'hls' && /mp4a|mpeg/.test(x.format.mime_type));
+      return isLinux ? clearStream || drmStream : drmStream || clearStream;
+    };
+    const full = t.media.transcodings.filter(x => !x.snipped);
+    // A Go+ track on a non-Go+ account has only snipped (30 s) streams. Play
+    // the preview rather than nothing, as soundcloud.com's own player does.
+    const preview = t.media.transcodings.filter(x => x.snipped);
+    const pick = playable(full) || playable(preview);
     if (!pick) return status(`No playable stream for “${t.title}”`);
+    if (pick.snipped) window.__downloadStatus?.('Go+ preview — a Go+ account plays the full track');
     const stream = await api(pick.url, { track_authorization: t.track_authorization });
     if (hls) { hls.destroy(); hls = null; }
     audio.release();
-    log(`play ${t.id} via ${pick.format.protocol}`);
-    if (isLinux && pick === drmStream) {
+    log(`play ${t.id} via ${pick.format.protocol}${pick.snipped ? ' (Go+ preview)' : ''}`);
+    const drm = pick.format.protocol === encrypted;
+    if (isLinux && drm) {
       audio.playNative(stream);
     } else if (pick.format.protocol === 'progressive') {
       audio.src = stream.url;
     } else {
-      const drm = pick.format.protocol === encrypted;
       hls = new Hls({
         xhrSetup: (xhr, url) => { if (new URL(url).pathname.endsWith('.m3u8')) xhr.setRequestHeader('X-SC-Application-Id', appId); },
         // hls.js unwraps the PlayReady challenge and sends the licence back as is.

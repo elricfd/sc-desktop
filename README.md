@@ -117,6 +117,10 @@ EVS_USERNAME=you EVS_PASSWORD=secret npm run build-mac
 
 `STRICT_VMP_SIGNING=true` makes the build fail if signing doesn't work. Linux doesn't need it.
 
+A non-Go+ account gets SoundCloud's 30-second preview of a Go+ track; that is the account's plan, not a build
+problem. SoundCloud only serves the full stream to a Go+ account, so the app plays the preview in that case. The Rust
+client's custom UI now falls back to that preview instead of failing on a track with no full stream.
+
 ## Credits
 
 Based on [soundcloud-rpc](https://github.com/richardhbtz/soundcloud-rpc) by Richard Habitzreuter.

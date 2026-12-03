@@ -15,7 +15,8 @@ with `linux-drm/build.sh` (needs meson, ninja, `gstreamer1-devel`, `gstreamer1-p
 `libuuid-devel`); `SC_DRM_DIR` points at a build elsewhere. `./install-linux.sh` builds and installs it all for
 you under `~/.local/opt/soundcloud-rust`, with a "SoundCloud" launcher that opens the custom UI. Without a
 tray (GNOME needs an AppIndicator extension), closing the window quits instead of hiding it. That runs Google's Widevine library outside a browser, which
-is fine for trying on your own machine but not something to ship. With soundcloud.com in the window (the default), Go+
+is fine for trying on your own machine but not something to ship. A Go+ track on a non-Go+ account plays its
+30-second preview in the page; a Go+ account plays it in full. With soundcloud.com in the window (the default), Go+
 doesn't play on Linux. `ENGINE=browser` shows SoundCloud in an installed Chromium-family browser's own app window
 instead (`SC_BROWSER` picks one), on a separate profile, playing Go+ through its Widevine, at several times the memory;
 there the browser keeps its window frame, there is one tab, and closing the window quits. Building needs the
