@@ -46,6 +46,7 @@
   .moreActions .moreActions__button.sc-button { display: flex; align-items: center; justify-content: flex-start; }
   /* Share modal (SoundCloud's share panel isn't on the collected pages). */
   .pocShare { display: flex; gap: 8px; align-items: center; }
+  .pocCreate__row { display: flex; justify-content: space-between; align-items: center; }
   /* Edit playlist, laid out as soundcloud.com's: cover left, fields right, paired rows */
   .pocEdit__basic { display: flex; gap: 24px; }
   .pocEdit__cover { width: 260px; height: 260px; flex: none; background: #333 center/cover; border: 0; padding: 0 0 12px; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
@@ -758,7 +759,7 @@
       if (r.status === 403 && retry && text.includes('captcha-delivery') && await captchaPassed()) return api(path, params, false, method, body);
       throw new Error(`${method} ${u.pathname} → ${r.status} ${text.slice(0, 300)}`);
     }
-    return method === 'GET' ? r.json() : null;
+    return method === 'GET' ? r.json() : r.json().catch(() => null); // a write's reply, when it has one (POST /playlists: the new playlist)
   }
   // DataDome, SoundCloud's bot check, set up as soundcloud.com sets it up: its
   // script watches API replies and shows the captcha when one is asked for.
@@ -2044,6 +2045,9 @@
       <div class="tabs__content"><div class="tabs__contentSlot" style="display:block">${body}</div></div></div></div></div>`;
     modalEl.onclick = e => { if (e.target === modalEl || e.target.closest('.modal__closeButton')) closeModal(); };
     document.body.append(modalEl);
+    // More than one tab: each shows its [data-pane], in order.
+    const tabEls = modalEl.querySelectorAll('.tabs__tab'), panes = modalEl.querySelectorAll('[data-pane]');
+    tabEls.forEach((a, k) => a.onclick = () => { tabEls.forEach((b, j) => b.classList.toggle('active', j === k)); panes.forEach((x, j) => x.hidden = j !== k); });
     return modalEl;
   }
   function openShare(x) {
@@ -2057,8 +2061,16 @@
   }
   // Add to Playlist: your own playlists; adding PUTs the playlist's full new
   // track id list, as soundcloud.com does (playlistUpdate, {playlist: {tracks}}).
+  // Its Create a playlist tab POSTs a new one holding the track (playlistCreate).
   async function openAddToPlaylist(t) {
-    const m = openModal(['Add to playlist'], '<div class="addToPlaylist"><section class="g-modal-section sc-clearfix sc-pt-3x"><div class="addToPlaylistList lazyLoadingList"><div class="addToPlaylistList__list sc-mt-2x"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="aplList"><li class="sc-text-secondary sc-p-2x">Loading…</li></ul></div></div></section></div>');
+    const m = openModal(['Add to playlist', 'Create a playlist'], `<div class="addToPlaylist"><section class="g-modal-section sc-clearfix sc-pt-3x" data-pane><div class="addToPlaylistList lazyLoadingList"><div class="addToPlaylistList__list sc-mt-2x"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="aplList"><li class="sc-text-secondary sc-p-2x">Loading…</li></ul></div></div></section>
+      <section class="g-modal-section sc-clearfix sc-pt-3x" data-pane hidden><form class="pocEdit">
+        <div class="textfield sc-mb-2x"><label class="textfield__label sc-type-small sc-text-h4"><span>Playlist title <span class="pocEdit__required">*</span></span><div class="textfield__inputWrapper"><input name="title" class="textfield__input sc-input sc-input-medium" required maxlength="100"></div></label></div>
+        <div class="pocCreate__row"><div class="pocEdit__privacy sc-text-h4"><span>Privacy:</span>
+          <label class="sc-radio"><input type="radio" name="sharing" value="public" checked> Public</label>
+          <label class="sc-radio"><input type="radio" name="sharing" value="private"> Private</label></div>
+          <button type="submit" class="sc-button sc-button-cta sc-button-primary sc-button-medium" disabled>Save</button></div>
+        <p class="sc-text-secondary sc-type-small sc-mt-2x">With ${esc(t.title)} in it.</p></form></section></div>`);
     const lists = [];
     for (let page = await api(`/users/${me.id}/playlists`, { limit: 50 }); ; page = await api(page.next_href)) {
       lists.push(...page.collection);
@@ -2067,7 +2079,7 @@
     if (modalEl !== m) return;
     const has = p => (p.tracks || []).some(x => x.id === t.id);
     const label = on => on ? 'Added' : 'Add to Playlist';
-    $('aplList').innerHTML = lists.map((p, k) => {
+    const render = () => $('aplList').innerHTML = lists.map((p, k) => {
       const cover = (p.artwork_url || p.tracks?.find(x => x.artwork_url)?.artwork_url || '').replace('-large.', '-t120x120.');
       const path = (p.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, '');
       return `<li class="addToPlaylistList__item sc-border-light-top"><div class="addToPlaylistItem g-flex-row-centered">${link(path, 'addToPlaylistItem__image', `<div class="image image__lightOutline sc-artwork-6x sc-artwork m-loaded">${artSpan(cover, 'sc-artwork-6x')}</div>`, p.title)}
@@ -2075,6 +2087,22 @@
           <div class="addToPlaylistItem__data"><span title="${p.track_count} tracks" class="addToPlaylistItem__count sc-ministats sc-ministats-small sc-ministats-sounds">${p.track_count}</span></div></div>
         <div class="addToPlaylistItem__actions g-flex-row-centered"><button type="button" data-k="${k}" class="addToPlaylistButton sc-button-secondary sc-button sc-button-medium sc-button-responsive${has(p) ? ' sc-button-selected' : ''}"><span class="sc-button-label">${label(has(p))}</span></button></div></div></li>`;
     }).join('') || '<li class="sc-text-secondary sc-p-2x">You have no playlists yet.</li>';
+    render();
+    const tabs = m.querySelectorAll('.tabs__tab'), form = m.querySelector('form'), save = form.querySelector('[type=submit]');
+    if (!lists.length) tabs[1].click();
+    save.disabled = false; // not before the list is there, which the new playlist joins
+    form.onsubmit = async e => {
+      e.preventDefault();
+      save.disabled = true;
+      try {
+        const p = await api('/playlists', {}, true, 'POST', { playlist: { title: form.elements.title.value.trim(), sharing: form.elements.sharing.value, tracks: [t.id] } });
+        if (modalEl !== m) return;
+        if (!p?.id) { closeModal(); status('Playlist created'); return; }
+        p.tracks ||= [{ id: t.id }]; p.track_count ??= p.tracks.length;
+        lists.unshift(p); render(); form.reset(); tabs[0].click();
+      } catch (err) { status('Error: ' + err.message); }
+      save.disabled = false;
+    };
     $('aplList').onclick = async e => {
       const b = e.target.closest('[data-k]');
       if (!b || b.disabled) return;
@@ -2159,8 +2187,6 @@
         <button type="button" data-cancel class="sc-button sc-button-secondary sc-button-medium">Cancel</button>
         <button type="submit" class="sc-button sc-button-cta sc-button-primary sc-button-medium">Save changes</button></div></form>`, 800);
     const form = m.querySelector('form'), list = m.querySelector('.pocEdit__tracks'), msg = m.querySelector('.pocEdit__msg');
-    const tabs = m.querySelectorAll('.tabs__tab'), panes = m.querySelectorAll('[data-pane]');
-    tabs.forEach((a, k) => a.onclick = () => { tabs.forEach((b, j) => b.classList.toggle('active', j === k)); panes.forEach((x, j) => x.hidden = j !== k); });
     const image = pickImage(m.querySelector('.pocEdit__cover'));
     const number = () => [...list.children].forEach((li, k) => li.querySelector('.pocEdit__n').textContent = k + 1);
     number();
@@ -2252,8 +2278,6 @@
         <button type="button" data-cancel class="sc-button sc-button-secondary sc-button-medium">Cancel</button>
         <button type="submit" class="sc-button sc-button-cta sc-button-primary sc-button-medium">Save changes</button></div></form>`, 800);
     const form = m.querySelector('form'), links = m.querySelector('.pocEdit__links'), msg = m.querySelector('.pocEdit__msg');
-    const tabs = m.querySelectorAll('.tabs__tab'), panes = m.querySelectorAll('[data-pane]');
-    tabs.forEach((a, k) => a.onclick = () => { tabs.forEach((b, j) => b.classList.toggle('active', j === k)); panes.forEach((x, j) => x.hidden = j !== k); });
     // The links list as the form holds it (empty rows dropped), to compare and to send.
     const readLinks = () => [...links.querySelectorAll('.pocEdit__link')].map(r => ({ url: r.querySelector('[name=url]').value.trim(), title: r.querySelector('[name=title]').value.trim() })).filter(w => w.url || w.title);
     const image = pickImage(m.querySelector('.pocEdit__cover'));
