@@ -292,28 +292,26 @@
           <h2>Window</h2>
           <label class="row"><span>Back and forward buttons</span><span class="toggle"><input type="checkbox" data-setting="navButtons"><span class="slider"></span></span></label>
           <label class="row"><span>Minimize to tray</span><span class="toggle"><input type="checkbox" data-setting="minimizeToTray"><span class="slider"></span></span></label>
-          <p class="hint">Closing the window keeps SoundCloud playing in the tray.</p>
+          ${isLinux ? '<p class="hint">On GNOME, needs an AppIndicator extension.</p>' : ''}
           <h2>Theme</h2>
           <div class="row"><span>Theme</span><select data-setting="theme"><option value="dark">Dark</option><option value="oled">OLED (true black)</option><option value="light">Light</option><option value="system">Match system</option></select></div></section>
         <section data-tab="downloads" hidden><h2>Downloads</h2>
           <label class="field"><span>Folder</span><input class="textInput" data-setting="downloadFolder" placeholder="Your Downloads folder" spellcheck="false"></label>
           <div class="buttons"><button class="btn" data-dl-open>Open folder</button></div>
           <label class="row"><span>Download buttons</span><span class="toggle"><input type="checkbox" data-setting="downloadButton"><span class="slider"></span></span></label>
-          <p class="hint">Off hides them under tracks, albums and playlists and in the window bar.</p>
           <label class="row"><span>Downloads in window bar</span><span class="toggle"><input type="checkbox" data-setting="downloadBarButton"><span class="slider"></span></span></label>
           <p class="hint">Off hides the button; the list opens by itself when a download starts.</p>
           <label class="row"><span>Download with my account</span><span class="toggle"><input type="checkbox" data-setting="downloadUseAccount"><span class="slider"></span></span></label>
-          <p class="hint">Signed in, Go+ tracks download in full; off, they come as 30-second previews.</p>
+          <p class="hint">Needed for full Go+ downloads.</p>
           <label class="field"><span>File name</span><input class="textInput" data-setting="downloadTemplate" placeholder="%(uploader)s - %(title)s.%(ext)s" spellcheck="false"></label>
           <label class="field"><span>Album and playlist folder</span><input class="textInput" data-setting="downloadPlaylistFolder" placeholder="%(playlist_uploader)s - %(playlist_title)s" spellcheck="false"></label>
           <p class="hint">yt-dlp output templates; empty uses the default shown.</p></section>
         <section data-tab="integrations" hidden><h2>Discord</h2>
           <label class="row"><span>Discord Rich Presence</span><span class="toggle"><input type="checkbox" data-setting="discord"><span class="slider"></span></span></label>
-          <p class="hint">Shows the track you're playing on your Discord profile.</p>
           <h2>Last.fm</h2>
           <label class="row"><span>Scrobble to Last.fm</span><span class="toggle"><input type="checkbox" data-setting="lastfm"><span class="slider"></span></span></label>
           <div data-lfm="setup">
-            <p class="hint">Uses your own Last.fm API account: <a class="link" data-external="https://www.last.fm/api/account/create">create one</a>, then paste its key and shared secret. The secret is kept in your ${isWin ? 'Windows Credential Manager' : isLinux ? 'system keyring' : 'macOS Keychain'}.</p>
+            <div class="buttons"><button class="btn" data-external="https://www.last.fm/api/account/create">Create Last.fm API account</button></div>
             <label class="field"><span>API key</span><input class="textInput" data-lfm="key" autocomplete="off" spellcheck="false"></label>
             <label class="field"><span>Shared secret</span><input class="textInput" data-lfm="secret" type="password" autocomplete="off"></label>
             <div class="buttons"><button class="btn primary" data-lfm="connect">Connect Last.fm</button></div>
@@ -322,10 +320,10 @@
           <p class="hint" data-lfm="status"></p></section>
         <section data-tab="advanced" hidden><h2>Privacy</h2>
           <label class="row"><span>Block ads and trackers</span><span class="toggle"><input type="checkbox" data-setting="adblock"><span class="slider"></span></span></label>
-          <p class="hint">Takes effect the next time the app starts.</p>
+          <p class="hint">Requires restart.</p>
           <h2>Updates</h2>
           <label class="row"><span>Automatic updates</span><span class="toggle"><input type="checkbox" data-setting="autoUpdate"><span class="slider"></span></span></label>
-          <p class="hint">Downloads new versions in the background and installs them when you quit. <span class="pocVersion"></span></p></section>
+          <p class="hint"><span class="pocVersion"></span></p></section>
       </main>
     </aside>
     <aside class="pocDownloads" hidden>
@@ -656,7 +654,7 @@
 
     // --- Settings: saved by the Rust side (settings.json).
     const settings = { navButtons: true, downloadButton: true, downloadBarButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true };
-    if (window.__appVersion) panel.querySelector('.pocVersion').textContent = `This is version ${window.__appVersion}.`;
+    if (window.__appVersion) panel.querySelector('.pocVersion').textContent = `Version: ${window.__appVersion}`;
     const darkQuery = matchMedia('(prefers-color-scheme: dark)');
     function applySettings() {
       $('.navigation-controls').classList.toggle('hidden', !settings.navButtons);
