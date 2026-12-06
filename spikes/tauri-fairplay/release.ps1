@@ -2,8 +2,8 @@
 # needs Inno Setup: winget install JRSoftware.InnoSetup) and the update zip in
 # target\release\bundle. -Install runs the installer silently (only a copy
 # outside target\ updates itself). -Publish adds both to the GitHub release
-# rust-v<version> the updater reads (src/updater.rs), making that pre-release if
-# the Mac hasn't yet. Bump `version` in Cargo.toml first.
+# rust-v<version> the updater reads (src/updater.rs), making it the repo's latest
+# release if the Mac hasn't yet. Bump `version` in Cargo.toml first.
 param([switch]$Install, [switch]$Publish)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -51,8 +51,8 @@ if ($Publish) {
     # (through cmd: PowerShell 5.1 stops on gh's "release not found" on stderr)
     cmd /c "gh release view $tag -R elricfd/sc-desktop >nul 2>&1"
     if ($LASTEXITCODE) {
-        gh release create $tag $zip $setup -R elricfd/sc-desktop --target main --prerelease --latest=false `
-            --title "Rust client $version" --notes "Builds of the Rust client (spikes/tauri-fairplay). Installed copies update themselves."
+        gh release create $tag $zip $setup -R elricfd/sc-desktop --target main --latest `
+            --title "SoundCloud $version" --notes "Windows: the -setup.exe. macOS (Apple Silicon): the .dmg. Linux: the .AppImage. Installed copies update themselves."
     } else {
         gh release upload $tag $zip $setup -R elricfd/sc-desktop --clobber
     }

@@ -3,7 +3,7 @@
 # signed with the Apple Development identity, its update zip and a .dmg to
 # install from in target/release/bundle. With --publish it also makes the
 # GitHub release the updater reads (src/updater.rs): tag rust-v<version>,
-# a pre-release, never "latest", so the Electron app's updater ignores it.
+# the repo's latest release (the Electron app's are on the electron-client branch).
 # Bump `version` in Cargo.toml first.
 set -euo pipefail
 cd "${0:A:h}"
@@ -57,7 +57,7 @@ if [[ ${1:-} == --publish ]]; then
     gh release upload "rust-v$version" "$zip" "$dmg" -R elricfd/sc-desktop --clobber
   else
     gh release create "rust-v$version" "$zip" "$dmg" -R elricfd/sc-desktop --target main \
-      --prerelease --latest=false --title "Rust client $version" \
-      --notes "Builds of the Rust client (spikes/tauri-fairplay). Installed copies update themselves."
+      --latest --title "SoundCloud $version" \
+      --notes "Windows: the -setup.exe. macOS (Apple Silicon): the .dmg. Linux: the .AppImage. Installed copies update themselves."
   fi
 fi

@@ -1,8 +1,8 @@
 // Automatic updates, as the Electron app's electron-updater does them: look
 // for a newer release at launch and every 6 hours, download it in the
 // background, and swap it in when the app quits. Releases of this client are
-// the GitHub releases tagged `rust-v<version>` (pre-releases, so the Electron
-// app's updater never sees them), with a zip per platform made by release.sh
+// the GitHub releases tagged `rust-v<version>` (pre-release or not: older ones
+// were pre-releases), with a zip per platform made by release.sh
 // (and an AppImage, which updates from that instead).
 // macOS installs a download only if it carries the running app's own code
 // signature. Only a packaged app updates (SoundCloud.app on macOS, the exe

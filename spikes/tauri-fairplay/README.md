@@ -1,8 +1,9 @@
 # Rust client
 
-The replacement for the Electron app, and lighter: a small Rust program around the system webview,
+sc-desktop itself: a small Rust program around the system webview,
 using [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) (WKWebView on macOS, WebView2
-on Windows). It shows soundcloud.com under its own title bar, like the Electron app does.
+on Windows). It shows soundcloud.com under its own title bar, as the Electron app it replaced did (that app is on the
+`electron-client` branch).
 
 The point is Go+ playback without Electron's Widevine signing: on macOS, WKWebView plays it through FairPlay, and on
 Windows, WebView2 plays it through PlayReady.
@@ -70,7 +71,7 @@ codesign --force --sign "Apple Development: …" --identifier com.elricfd.fairpl
 ## Releases
 
 `./release.sh` builds and signs `SoundCloud.app`, its update zip and its `.dmg`; `./release.sh --publish` also creates the GitHub release
-(tagged `rust-v<version>`, marked as a pre-release so the Electron app's updater ignores it). On Windows,
+(tagged `rust-v<version>` and marked the repo's latest release). On Windows,
 `.\release.ps1` builds the installer (`installer.iss`; needs [Inno Setup](https://jrsoftware.org/isinfo.php),
 `winget install JRSoftware.InnoSetup`) and the update zip, `-Install` runs that installer silently (it takes the
 Electron app's place, so uninstall that first), and `-Publish` adds both to the same release
