@@ -85,5 +85,12 @@
     "integrations": "Integrações",
     "advanced": "Avançado",
     "options": "Opções",
-    "hideOnSoundCloud": "Ocultar no SoundCloud"
+    "hideOnSoundCloud": "Ocultar no SoundCloud",
+    "rustNoticeTitle": "O SoundCloud tem um app novo",
+    "rustNoticeDetail": "O SoundCloud agora é um pequeno app em Rust em vez de Electron. Ele usa cerca de um terço a menos de memória ao tocar e se atualiza sozinho. Esta é a última atualização deste app. No app novo, você entra na conta de novo e reconecta o Last.fm.",
+    "rustNoticeWindows": "Primeiro desinstale este app (Configurações → Aplicativos → SoundCloud) e depois execute o novo instalador.",
+    "rustNoticeMac": "Abra a imagem de disco e arraste o SoundCloud para Aplicativos, substituindo este app.",
+    "rustNoticeLinux": "Torne o AppImage executável, execute-o e depois apague este app. O AppImage toca só as prévias do Go+; o Go+ completo no Linux precisa do script de instalação do README do projeto.",
+    "rustNoticeGet": "Baixar o app novo",
+    "rustNoticeNever": "Não mostrar de novo"
 }

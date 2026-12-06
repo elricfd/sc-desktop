@@ -11,6 +11,10 @@ A desktop app for SoundCloud, for macOS, Windows and Linux.
 Started as a fork of [richardhbtz/soundcloud-rpc](https://github.com/richardhbtz/soundcloud-rpc) and has since grown
 into its own thing.
 
+> **This is the Electron app, no longer developed.** 2.2.0 is its last release and only tells you about its replacement.
+> sc-desktop is now a Rust client; see [`main`](https://github.com/elricfd/sc-desktop) and its
+> [releases](https://github.com/elricfd/sc-desktop/releases/latest).
+
 <img src="assets/preview/soundcloud-preview-dark.webp" alt="sc-desktop in dark mode" />
 
 | OLED theme                                                                             | Light mode                                                                                |

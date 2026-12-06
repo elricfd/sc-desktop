@@ -41,6 +41,7 @@ import { isTrustedSender, markTrustedSender, trustedHandle, trustedOn } from './
 import { installStoreReadCache } from './utils/storeCache';
 import { deriveBrowserUserAgent } from './utils/userAgent';
 import { ejectDmg, findInstallerDmg } from './utils/installerDmg';
+import { RUST_FEED, RUST_RELEASES, noticeDue, rustAsset, rustDownload } from './utils/rustNotice';
 import { DEFAULT_FOLDER, DEFAULT_TEMPLATE } from './utils/ytdlp';
 import { personalSearchScript, readSuggestions, suggestScript } from './utils/searchSuggest';
 import { presentAsChrome } from './utils/chromeIdentity';
@@ -291,6 +292,48 @@ async function offerInstallerCleanup() {
     } catch (error) {
         console.error('Installer cleanup failed:', error);
     }
+}
+
+// last Electron release: point users at the Rust client that replaced this app,
+// at launch until they take it or say never (every NOTICE_INTERVAL after "Later")
+async function offerRustClient() {
+    if (!app.isPackaged) return;
+    const suffix = rustAsset(process.platform, process.arch, app.runningUnderARM64Translation);
+    // Intel Mac, ARM Linux: no build to offer, nothing to say
+    if (!suffix || !noticeDue(Date.now(), store.get('rustNoticeShown'), store.get('rustNoticeDismissed'))) return;
+    store.set('rustNoticeShown', Date.now());
+
+    const t = (key: Parameters<TranslationService['translate']>[0]) => translationService.translate(key);
+    const how =
+        process.platform === 'win32'
+            ? 'rustNoticeWindows'
+            : process.platform === 'darwin'
+              ? 'rustNoticeMac'
+              : 'rustNoticeLinux';
+    const options = {
+        type: 'info' as const,
+        message: t('rustNoticeTitle'),
+        detail: `${t('rustNoticeDetail')}\n\n${t(how)}`,
+        buttons: [t('rustNoticeGet'), t('updateLater'), t('rustNoticeNever')],
+        defaultId: 0,
+        cancelId: 1,
+    };
+    // hidden in tray: parentless, or dialog stays hidden too
+    const { response } = mainWindow?.isVisible()
+        ? await dialog.showMessageBox(mainWindow, options)
+        : await dialog.showMessageBox(options);
+    if (response === 2) store.set('rustNoticeDismissed', true);
+    if (response !== 0) return;
+
+    // the installer itself, so it's one click; the releases page if GitHub's API is down or rate-limited
+    let url: string | null = null;
+    try {
+        const res = await fetch(RUST_FEED, { headers: { 'User-Agent': 'sc-desktop' } });
+        url = rustDownload(await res.json(), suffix);
+    } catch (error) {
+        console.error('Rust client lookup failed:', error);
+    }
+    await shell.openExternal(url ?? `${RUST_RELEASES}/latest`);
 }
 
 // appimages install no desktop file: wayland can't match window to icon, shows generic cog
@@ -1025,6 +1068,7 @@ async function init() {
 
     translationService = new TranslationService();
     void offerInstallerCleanup();
+    void offerRustClient();
     themeService = new ThemeService(store);
     pluginService = new PluginService(store);
     pluginService.setContentView(contentView);
