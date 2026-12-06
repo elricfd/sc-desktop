@@ -16,8 +16,10 @@ with `linux-drm/build.sh` (needs meson, ninja, `gstreamer1-devel`, `gstreamer1-p
 `libuuid-devel`); `SC_DRM_DIR` points at a build elsewhere. `./install-linux.sh` builds and installs it all for
 you under `~/.local/opt/soundcloud-rust`, with a "SoundCloud" launcher that opens the custom UI. Without a
 tray (GNOME needs an AppIndicator extension), closing the window quits instead of hiding it. That runs Google's Widevine library outside a browser, which
-is fine for trying on your own machine but not something to ship. A Go+ track on a non-Go+ account plays its
-30-second preview in the page; a Go+ account plays it in full. With soundcloud.com in the window (the default), Go+
+is fine for trying on your own machine but not something to ship. A Go+ account plays a Go+ track in full; an account
+without one sees a 30-second preview, so the custom UI asks yt-dlp for the same track on YouTube instead
+(`src/stream.rs`) and plays that address through the same player — no decryptor needed, a few seconds to start, and
+the preview is still there to fall back on when YouTube has no match. With soundcloud.com in the window (the default), Go+
 doesn't play on Linux. `ENGINE=browser` shows SoundCloud in an installed Chromium-family browser's own app window
 instead (`SC_BROWSER` picks one), on a separate profile, playing Go+ through its Widevine, at several times the memory;
 there the browser keeps its window frame, there is one tab, and closing the window quits. Building needs the
@@ -84,6 +86,7 @@ releases at launch and every 6 hours and update themselves when you quit; a buil
 - `src/main.rs`: the window, the webview and the messages from the page
 - `src/browser.rs`: Linux, the page in a browser's app window, driven over the DevTools pipe
 - `src/goplus.rs`, `linux-drm/`: Linux, Go+ for the custom UI: the native player, and the build of its Widevine decryptor
+- `src/stream.rs`: the full track from YouTube when the account only gets SoundCloud's 30-second preview
   (pinned upstream commits plus patches: thread safety, message framing, sessions from the MP4's own key data, timers)
 - `src/chrome.js`: the title bar, settings, downloads panel and tweaks drawn over soundcloud.com
 - `src/clean.js`, `src/fixes.js`: hiding SoundCloud's clutter, and two WebKit playback fixes

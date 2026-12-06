@@ -486,12 +486,21 @@
   // and events, from the element or from Rust, whichever is playing.
   const audio = (() => {
     const fromRust = new EventTarget();
-    let native = false, st = {};
+    let native = false, st = {}, ytFallback = null;
     const send = m => window.ipc?.postMessage('native:' + m);
     window.__native = (events, state) => {
       if (!native) return;
       st = state;
       for (const e of events) fromRust.dispatchEvent(new Event(e));
+    };
+    // yt-dlp had no answer: play what SoundCloud gave us, which is the 30 s preview
+    window.__nativeYtError = message => {
+      if (!native) return;
+      log('full track: ' + message);
+      const fallback = ytFallback;
+      ytFallback = null;
+      if (fallback) fallback();
+      else fromRust.dispatchEvent(new Event('error'));
     };
     const get = (k, fallback) => native ? (st[k] ?? fallback) : audioEl[k];
     audioEl.addEventListener('volumechange', () => native && send('volume:' + (audioEl.muted ? 0 : audioEl.volume)));
@@ -527,6 +536,17 @@
       },
       addEventListener(type, fn, opts) { audioEl.addEventListener(type, fn, opts); fromRust.addEventListener(type, fn, opts); },
       removeEventListener(type, fn, opts) { audioEl.removeEventListener(type, fn, opts); fromRust.removeEventListener(type, fn, opts); },
+      // A Go+ track the account can only preview: Rust asks yt-dlp for the full
+      // one and plays it here, as a plain stream. `fallback` is the preview.
+      playYt(track, fallback) {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+        native = true;
+        ytFallback = fallback;
+        st = { currentTime: 0, duration: NaN, paused: false, readyState: 0 };
+        send('yt:' + JSON.stringify(track));
+      },
       // a stream from api-v2's encrypted transcoding ({ url, licenseAuthToken })
       playNative(stream) {
         audioEl.pause();
@@ -537,7 +557,15 @@
         send('play:' + JSON.stringify({ url: stream.url, token: stream.licenseAuthToken, volume: audioEl.muted ? 0 : audioEl.volume }));
       },
       release() {
+        ytFallback = null;
         if (native) { native = false; send('stop'); }
+      },
+      // the full track could not play after all: back to the 30 s preview
+      failover() {
+        const f = ytFallback;
+        ytFallback = null;
+        if (f) { f(); return true; }
+        return false;
       },
     };
   })();
@@ -2468,6 +2496,18 @@
     const stream = await api(pick.url, { track_authorization: t.track_authorization });
     if (hls) { hls.destroy(); hls = null; }
     audio.release();
+    // A snipped stream is 30 seconds of a track that exists in full elsewhere:
+    // play the full one from YouTube, and keep the preview for when that fails.
+    if (pick.snipped && isLinux) {
+      const artist = t.publisher_metadata?.artist || t.user?.username || '';
+      log(`play ${t.id}: Go+ preview, asking yt-dlp for the full track`);
+      window.__downloadStatus?.('Go+ preview — playing the full track from YouTube…');
+      audio.playYt(
+        { artist, title: t.title, duration: (t.duration || 0) / 1000, volume: audioEl.muted ? 0 : audioEl.volume },
+        () => audio.playNative(stream),
+      );
+      return;
+    }
     log(`play ${t.id} via ${pick.format.protocol}${pick.snipped ? ' (Go+ preview)' : ''}`);
     const drm = pick.format.protocol === encrypted;
     if (isLinux && drm) {
@@ -2708,7 +2748,10 @@
   audio.addEventListener('play', () => { paintPlayState(); markPlaying(); report(); });
   audio.addEventListener('pause', () => { paintPlayState(); markPlaying(); report(); });
   audio.addEventListener('ended', () => repeat === 'one' ? (audio.currentTime = 0, audio.play()) : step(1));
-  audio.addEventListener('error', () => log(`audio error ${audio.error?.code} ${audio.error?.message}`));
+  audio.addEventListener('error', () => {
+    if (audio.failover()) return log('full track failed — playing the preview');
+    log(`audio error ${audio.error?.code} ${audio.error?.message}`);
+  });
 
   // Discord presence: same "np:" message the SoundCloud-site mode sends.
   function report() {

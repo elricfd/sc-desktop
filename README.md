@@ -57,6 +57,8 @@ downloaded (Chrome, Helium, Brave, Vivaldi, Edge or Firefox). Its launcher opens
 plays. Details in [the client's README](spikes/tauri-fairplay/README.md).
 
 A non-Go+ account gets SoundCloud's 30-second preview of a Go+ track on every platform; that is the account's plan.
+The Rust client's custom UI plays the full track from YouTube instead (`spikes/tauri-fairplay/src/stream.rs`), and falls
+back to the preview when YouTube has no match of the same length.
 
 ### Downloads
 

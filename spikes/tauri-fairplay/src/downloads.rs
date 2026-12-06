@@ -112,7 +112,7 @@ fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn find(name: &str) -> Option<PathBuf> {
+pub fn find(name: &str) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
     search_dirs().into_iter().map(|d| d.join(&exe)).find(|p| p.exists())
 }

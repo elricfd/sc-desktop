@@ -21,6 +21,8 @@ mod browser;
 mod downloads;
 #[cfg(target_os = "linux")]
 mod goplus;
+#[cfg(target_os = "linux")]
+mod stream;
 mod lastfm;
 mod presence;
 mod tray;
@@ -67,6 +69,11 @@ enum Ev {
     ShowTab(u32),
     LoadTab(u32, String),
     Tray(tray::Action),
+    // Linux: yt-dlp found the full track (or did not), from the <audio> stand-in
+    #[cfg(target_os = "linux")]
+    Yt(String, f64),
+    #[cfg(target_os = "linux")]
+    YtFail(String),
     // account switcher: start again on another account, drop an old one's store
     Relaunch,
     RemoveStore(String),
@@ -404,6 +411,22 @@ fn main() -> wry::Result<()> {
                 for t in &tabs {
                     let _ = t.view.evaluate_script(&js);
                 }
+            }
+            // The full track, from yt-dlp's address: the same player as a Go+
+            // stream, without the decryptor. A failure goes back to the page,
+            // which still has the 30-second preview to fall back on.
+            #[cfg(target_os = "linux")]
+            Event::UserEvent(Ev::Yt(url, volume)) => match goplus::Player::play_plain(url, volume, native_emit(&proxy)) {
+                Ok(p) => goplus = Some(p),
+                Err(e) => {
+                    let _ = proxy.send_event(Ev::YtFail(e));
+                }
+            },
+            #[cfg(target_os = "linux")]
+            Event::UserEvent(Ev::YtFail(message)) => {
+                eprintln!("stream: {message}");
+                // the tab that asked falls back to its 30-second preview; the rest ignore it
+                let _ = proxy.send_event(Ev::Js(format!("window.__nativeYtError && window.__nativeYtError({})", serde_json::json!(message))));
             }
             Event::UserEvent(Ev::JsActive(js)) => {
                 if let Some(v) = shown {
@@ -772,10 +795,7 @@ fn build_tab(
 /// play:{url, token, volume}, pause, resume, seek:<seconds>, volume:<0-1>, stop.
 #[cfg(target_os = "linux")]
 fn native_command(player: &mut Option<goplus::Player>, cmd: &str, proxy: &tao::event_loop::EventLoopProxy<Ev>) {
-    let p = proxy.clone();
-    let emit: goplus::Emit = std::sync::Arc::new(move |events: &[&str], state: serde_json::Value| {
-        let _ = p.send_event(Ev::Js(format!("window.__native && window.__native({}, {state})", serde_json::json!(events))));
-    });
+    let emit = native_emit(proxy);
     let (verb, arg) = cmd.split_once(':').unwrap_or((cmd, ""));
     match (verb, player.as_ref()) {
         ("play", _) => {
@@ -791,9 +811,37 @@ fn native_command(player: &mut Option<goplus::Player>, cmd: &str, proxy: &tao::e
         ("resume", Some(p)) => p.resume(),
         ("seek", Some(p)) => p.seek(arg.parse().unwrap_or(0.0)),
         ("volume", Some(p)) => p.set_volume(arg.parse().unwrap_or(1.0)),
+        // A Go+ track the account can only preview: ask yt-dlp for the full one.
+        // Resolution takes a few seconds, so it runs off the event loop and
+        // comes back as an event; the page keeps its 30 s preview in hand.
+        ("yt", _) => {
+            *player = None;
+            let v: serde_json::Value = serde_json::from_str(arg).unwrap_or_default();
+            let artist = v["artist"].as_str().unwrap_or_default().to_string();
+            let title = v["title"].as_str().unwrap_or_default().to_string();
+            let duration = v["duration"].as_f64().unwrap_or(0.0);
+            let volume = v["volume"].as_f64().unwrap_or(1.0);
+            let p = proxy.clone();
+            std::thread::spawn(move || {
+                let event = match stream::search(&artist, &title, duration) {
+                    Ok(url) => Ev::Yt(url, volume),
+                    Err(e) => Ev::YtFail(e),
+                };
+                let _ = p.send_event(event);
+            });
+        }
         ("stop", _) => *player = None,
         _ => {}
     }
+}
+
+/// The page's <audio> stand-in, updated from Rust (goplus.rs).
+#[cfg(target_os = "linux")]
+fn native_emit(proxy: &tao::event_loop::EventLoopProxy<Ev>) -> goplus::Emit {
+    let p = proxy.clone();
+    std::sync::Arc::new(move |events: &[&str], state: serde_json::Value| {
+        let _ = p.send_event(Ev::Js(format!("window.__native && window.__native({}, {state})", serde_json::json!(events))));
+    })
 }
 
 /// What chrome.js starts from: its tab, the saved settings and accounts.

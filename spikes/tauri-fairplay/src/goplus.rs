@@ -69,16 +69,23 @@ pub fn prepare_env() {
     }
 }
 
+/// GStreamer itself, once. A plain stream needs no decryptor, so the YouTube
+/// fallback plays on a machine where linux-drm was never built.
+fn init() -> Result<(), String> {
+    static INIT: OnceLock<Result<(), String>> = OnceLock::new();
+    INIT.get_or_init(|| gst::init().map_err(|e| e.to_string())).clone()
+}
+
 /// GStreamer with the decryptor loaded, once; Err says what's missing.
 fn ready() -> Result<(), String> {
     static READY: OnceLock<Result<(), String>> = OnceLock::new();
     READY
         .get_or_init(|| {
+            init()?;
             let drm = drm_dir().ok_or("Go+ needs the Widevine decryptor: run linux-drm/build.sh")?;
             if std::env::var_os("WIDEVINE_CDM_BLOB").is_none() {
                 return Err("Go+ needs Widevine: open a DRM video once in Chrome, Helium, Brave or Firefox".into());
             }
-            gst::init().map_err(|e| e.to_string())?;
             // loaded into this process only, not GStreamer's shared registry
             gst::Plugin::load_file(drm.join("lib64/gstreamer-1.0/libgstsprkl.so")).map_err(|e| format!("decryptor: {e}"))?;
             Ok(())
@@ -113,19 +120,7 @@ impl Player {
     /// stream's licenseAuthToken), at `volume` (0 to 1).
     pub fn play(url: String, token: String, volume: f64, emit: Emit) -> Result<Player, String> {
         ready()?;
-        let playbin = gst::ElementFactory::make("playbin").build().map_err(|e| e.to_string())?;
-        playbin.set_property_from_str("flags", "audio+soft-volume");
-        playbin.set_property("volume", volume.clamp(0.0, 1.0));
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let playlist = dir.join(format!("fairplay-spike-{}-{}.m3u8", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-        let player = Player {
-            playbin,
-            state: Arc::new(Mutex::new(State { want_playing: true, ..State::default() })),
-            started: Arc::new(AtomicBool::new(false)),
-            stop: Arc::new(AtomicBool::new(false)),
-            playlist,
-        };
+        let player = Player::build(volume)?;
         let license = format!("{LICENSE}?license_token={}", encode(&token));
         player.watch(license, emit.clone());
         // the playlist is fetched off the event loop; then the pipeline starts
@@ -147,6 +142,42 @@ impl Player {
             }
         });
         Ok(player)
+    }
+
+    /// Plays a plain https address: the audio of a YouTube copy, no decryptor.
+    pub fn play_plain(url: String, volume: f64, emit: Emit) -> Result<Player, String> {
+        init()?;
+        let player = Player::build(volume)?;
+        // no spkl-challenge ever arrives on a clear stream, so no licence to answer
+        player.watch(String::new(), emit.clone());
+        let (pb, state, started) = (player.playbin.clone(), player.state.clone(), player.started.clone());
+        let emit = emit.clone();
+        std::thread::spawn(move || {
+            pb.set_property("uri", url);
+            started.store(true, Ordering::Relaxed);
+            let target = if state.lock().unwrap().want_playing { gst::State::Playing } else { gst::State::Paused };
+            if pb.set_state(target).is_err() {
+                fail(&state, &emit, &pb, "the pipeline wouldn't start".into());
+            }
+        });
+        Ok(player)
+    }
+
+    /// The element, the state the page reads, and a scratch playlist path.
+    fn build(volume: f64) -> Result<Player, String> {
+        let playbin = gst::ElementFactory::make("playbin").build().map_err(|e| e.to_string())?;
+        playbin.set_property_from_str("flags", "audio+soft-volume");
+        playbin.set_property("volume", volume.clamp(0.0, 1.0));
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let playlist = dir.join(format!("fairplay-spike-{}-{}.m3u8", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        Ok(Player {
+            playbin,
+            state: Arc::new(Mutex::new(State { want_playing: true, ..State::default() })),
+            started: Arc::new(AtomicBool::new(false)),
+            stop: Arc::new(AtomicBool::new(false)),
+            playlist,
+        })
     }
 
     pub fn pause(&self) {
