@@ -45,6 +45,8 @@ export interface DownloadOptions {
     year?: number | null;
     /** replaces FORMAT, for non-SoundCloud downloads */
     format?: string;
+    /** keep a search hit only if its length is this close; the YouTube upload is often not */
+    duration?: number | null;
 }
 
 /** albums and playlists, both under /sets/ */
@@ -124,6 +126,10 @@ export function buildArgs(url: string, options: DownloadOptions): string[] {
         // printed before cover and tags are written, so files that cannot take them (WAV) still count as saved;
         // position rides along: files already present report no progress
         `post_process:${FILE_PREFIX}{"file":%(filepath)j,"index":%(playlist_index|null)j,"count":%(n_entries|null)j}`,
+        // a search that settles for any hit picks the video edit of a 4:33 track when 3:42 exists
+        ...(options.duration
+            ? ['--match-filter', `duration>${Math.floor(options.duration) - 10} & duration<${Math.ceil(options.duration) + 10}`]
+            : []),
         '-f',
         options.format ?? FORMAT,
         '-P',
@@ -197,7 +203,7 @@ export function parseTrack(line: string): TrackInfo | null {
 const query = (track: TrackInfo) => `${track.artist} ${track.title}`.trim();
 
 /** YouTube copy for DRM-protected tracks; lower quality, m4a so cover and tags fit */
-export function searchArgs(track: TrackInfo, options: { folder: string; tags?: boolean }): string[] {
+export function searchArgs(track: TrackInfo, options: { folder: string; tags?: boolean; duration?: number | null }): string[] {
     // SoundCloud's name, as hit titles are guesses; literal template text: no separators or bare %
     const name = [track.artist, track.title]
         .filter(Boolean)
@@ -205,7 +211,7 @@ export function searchArgs(track: TrackInfo, options: { folder: string; tags?: b
         // eslint-disable-next-line no-control-regex
         .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
         .replace(/%/g, '%%');
-    return buildArgs(`ytsearch1:${query(track)}`, {
+    return buildArgs(`ytsearch10:${query(track)}`, {
         ...options,
         template: `${name}.%(ext)s`,
         format: 'bestaudio[ext=m4a]/bestaudio',

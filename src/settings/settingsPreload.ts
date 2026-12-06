@@ -17,6 +17,7 @@ const SEND_CHANNELS = new Set([
 const INVOKE_CHANNELS = new Set([
     'apply-custom-theme',
     'choose-download-folder',
+    'flacora-install',
     'get-current-custom-theme',
     'get-custom-themes',
     'get-downloads',

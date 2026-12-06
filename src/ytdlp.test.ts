@@ -235,7 +235,7 @@ describe('the DRM-protected tracks', () => {
 
     it('searches YouTube for the track and names the file after SoundCloud, as plain text', () => {
         const args = searchArgs(track, { folder: '/music' });
-        expect(args.slice(-2)).toEqual(['--', 'ytsearch1:Emma Louise, Flume Easy Goodbye']);
+        expect(args.slice(-2)).toEqual(['--', 'ytsearch10:Emma Louise, Flume Easy Goodbye']);
         expect(args[args.indexOf('-o') + 1]).toBe('Emma Louise, Flume - Easy Goodbye.%(ext)s');
         expect(args[args.indexOf('-f') + 1]).toBe('bestaudio[ext=m4a]/bestaudio');
         // never YouTube-signed-in as SoundCloud account
@@ -243,6 +243,15 @@ describe('the DRM-protected tracks', () => {
 
         const odd = searchArgs({ ...track, artist: '', title: '100% a/b: %(id)s' }, { folder: '/music' });
         expect(odd[odd.indexOf('-o') + 1]).toBe('100%% a_b_ %%(id)s.%(ext)s');
+    });
+
+    it('keeps only a hit near the track’s length when it knows it', () => {
+        // ytsearch1 picks the 3:42 video edit of a 4:14 track; the filter is what avoids that
+        const filtered = searchArgs({ ...track, duration: 254 }, { folder: '/music', duration: 254 });
+        const filter = filtered[filtered.indexOf('--match-filter') + 1];
+        expect(filter).toBe('duration>244 & duration<264');
+        // no length known: no filter, so any hit is taken
+        expect(searchArgs(track, { folder: '/music' }).join(' ')).not.toContain('--match-filter');
     });
 
     it('takes the Deezer hit of the same length, and only a plain track link', () => {

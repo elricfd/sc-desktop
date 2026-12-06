@@ -43,6 +43,8 @@ const CONTENT_SECURITY_POLICY = [
     `style-src ${APP_SCHEME}: 'unsafe-inline'`,
     `img-src ${APP_SCHEME}: data: https:`,
     'font-src https: data:',
+    // the lossless player streams from the app's own loopback server, nothing else may play
+    'media-src http://127.0.0.1:*',
     "connect-src 'none'",
     "frame-src 'none'",
     "object-src 'none'",

@@ -19,6 +19,8 @@ import { setupDarwinMenu } from './macos/menu';
 import { NotificationManager } from './notifications/notificationManager';
 import { SettingsManager } from './settings/settingsManager';
 import { DownloadManager } from './downloads/downloadManager';
+import { LosslessPlayer } from './player/losslessPlayer';
+import { LosslessService } from './services/losslessService';
 import { ProxyService } from './services/proxyService';
 import { PresenceService } from './services/presenceService';
 import { LastFmService } from './services/lastFmService';
@@ -109,8 +111,19 @@ const store = new Store({
         downloadPlaylistFolder: DEFAULT_FOLDER,
         // empty: look up on PATH
         ytDlpPath: '',
-        // DRM tracks come from elsewhere: Deezer if deemix set, else YouTube
+        // DRM tracks come from elsewhere: lossless service if an extension is installed, then Deezer, else YouTube
         downloadDrmFallback: true,
+        // Go+ track downloaded from a lossless service instead of YouTube: needs a Flacora extension
+        losslessDrm: true,
+        // 30-second preview replaced by a copy from another service, in a player of its own
+        losslessStream: false,
+        // 'both': the fast lossy copy plays at once and is swapped for the lossless one;
+        // 'lossless': wait for the FLAC (about 13 s on a 30 MB track)
+        losslessStreamMode: 'both',
+        // 'hires' picks each extension's 24-bit choice where it has one
+        losslessQuality: 'cd',
+        // empty: app's own extensions folder
+        flacoraDir: '',
         deemixPath: '',
         accounts: [{ id: 'default', name: 'Main Account' }],
         currentAccountId: 'default',
@@ -128,6 +141,8 @@ let mainWindow: BrowserWindow;
 let notificationManager: NotificationManager;
 let settingsManager: SettingsManager;
 let downloadManager: DownloadManager;
+let losslessService: LosslessService;
+let losslessPlayer: LosslessPlayer;
 let proxyService: ProxyService;
 let presenceService: PresenceService;
 let lastFmService: LastFmService;
@@ -424,7 +439,7 @@ let lastTrackInfo: TrackInfo = {
     url: '',
 };
 
-function isTrustedSoundCloudSender(event: IpcMainEvent): boolean {
+function isTrustedSoundCloudSender(event: Pick<IpcMainEvent, 'sender' | 'senderFrame'>): boolean {
     if (!tabOfSender(event)) return false;
 
     const frameUrl = event.senderFrame?.url || event.sender.getURL();
@@ -685,7 +700,7 @@ let nextTabId = 1;
 // tab whose player drives presence, scrobbling and thumbar
 let audioTabId: number | undefined;
 
-function tabOfSender(event: IpcMainEvent): Tab | undefined {
+function tabOfSender(event: Pick<IpcMainEvent, 'sender'>): Tab | undefined {
     return tabs.find((tab) => tab.view.webContents.id === event.sender.id);
 }
 
@@ -1039,6 +1054,8 @@ async function init() {
         const settings = settingsManager.getView()?.webContents;
         if (settings && !settings.isDestroyed()) settings.send('downloads-changed', items);
     });
+    losslessService = new LosslessService(store, downloadManager.extensions);
+    losslessPlayer = new LosslessPlayer(mainWindow, store);
     proxyService = new ProxyService(() => contentView?.webContents.session ?? null, store, queueToastNotification);
     presenceService = new PresenceService(store, translationService);
     lastFmService = new LastFmService(() => contentView, store);
@@ -1160,6 +1177,44 @@ async function init() {
         downloadManager.start(url.toString(), cookie?.value);
     });
 
+    // player button preload.ts adds: the full track for an account that only gets the preview
+    ipcMain.handle('lossless-available', (event) => {
+        if (!isTrustedSoundCloudSender(event)) return false;
+        return losslessService.available();
+    });
+
+    // Settings → Downloads → Install Flacora extensions: `.fext` packages, as Flacora takes them
+    ipcMain.handle(
+        'flacora-install',
+        trustedHandle(async () => {
+            const picked = await dialog.showOpenDialog(mainWindow, {
+                title: 'Install Flacora extensions',
+                properties: ['openFile', 'multiSelections'],
+                filters: [{ name: 'Flacora extension', extensions: ['fext', 'flacora', 'zip'] }],
+            });
+            if (picked.canceled || !picked.filePaths.length) return null;
+            const result = downloadManager.extensions.install(picked.filePaths);
+            const ready = losslessService.available();
+            for (const tab of tabs) {
+                if (!tab.view.webContents.isDestroyed()) tab.view.webContents.send('lossless-changed', ready);
+            }
+            return result;
+        }),
+    );
+
+    ipcMain.on('soundcloud:play-full', async (event, payload: unknown) => {
+        if (!isTrustedSoundCloudSender(event)) return;
+        const { url, title, artist } = (payload ?? {}) as { url?: unknown; title?: unknown; artist?: unknown };
+        if (typeof url !== 'string' || !isSoundCloudUrl(url)) return;
+
+        const played = await losslessService
+            .open(url, { artist: typeof artist === 'string' ? artist.slice(0, 200) : '', title: typeof title === 'string' ? title.slice(0, 200) : '' }, (lossless) =>
+                losslessPlayer.upgrade(lossless),
+            )
+            .catch(() => null);
+        if (played) losslessPlayer.open(played.url, typeof title === 'string' ? title.slice(0, 200) : '', played.handoff);
+    });
+
     ipcMain.on('setting-changed', async (event, data) => {
         // settings hold yt-dlp/deemix paths that get executed: only own views may write
         if (!isTrustedSender(event)) return;
@@ -1178,7 +1233,13 @@ async function init() {
             store.set(key, data.value);
         }
 
-        if (key === 'displayWhenIdling') {
+        if (key === 'losslessStream' || key === 'flacoraDir') {
+            // the button lives in a page that is already loaded: tell it, rather than wait for a reload
+            const ready = losslessService.available();
+            for (const tab of tabs) {
+                if (!tab.view.webContents.isDestroyed()) tab.view.webContents.send('lossless-changed', ready);
+            }
+        } else if (key === 'displayWhenIdling') {
             displayWhenIdling = data.value;
             presenceService.updateDisplaySettings(displayWhenIdling, displaySCSmallIcon);
         } else if (key === 'displaySCSmallIcon') {
@@ -1730,6 +1791,8 @@ app.on('activate', showMainWindow);
 app.on('before-quit', () => {
     isQuitting = true;
     downloadManager?.cancelAll();
+    losslessService?.close();
+    losslessPlayer?.close();
     shortcutService?.destroy();
     tray?.destroy();
     tray = null;

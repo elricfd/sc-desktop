@@ -37,6 +37,7 @@ function describe(item) {
         case 'queued':
             return 'Waiting…';
         case 'downloading':
+            if (item.percent !== null && item.percent !== undefined) return join(track, `${Math.round(item.percent * 100)}%`);
             if (item.downloaded === null) return join(track, 'Starting…');
             return join(
                 track,
@@ -55,6 +56,8 @@ function describe(item) {
                 item.size ? formatBytes(item.size) : '',
                 // DRM track fetched from YouTube instead
                 item.lowQuality ? `${item.files > 1 ? `${item.lowQuality} ` : ''}low quality (from YouTube)` : '',
+                // DRM track fetched from the release on a service that had it
+                item.lossless ? `${item.files > 1 ? `${item.lossless} ` : ''}lossless${item.source ? ` (from ${item.source})` : ''}` : '',
                 item.skipped.length ? `${item.skipped.length} skipped (${[...new Set(item.skipped)].join(', ')})` : '',
             );
         case 'cancelled':
@@ -105,7 +108,9 @@ function render(items) {
         detail.textContent = describe(item);
 
         progress.hidden = !isActive(item);
-        if (item.status === 'downloading' && item.total) progress.value = (item.downloaded ?? 0) / item.total;
+        if (item.status === 'downloading' && item.percent !== null && item.percent !== undefined) {
+            progress.value = item.percent;
+        } else if (item.status === 'downloading' && item.total) progress.value = (item.downloaded ?? 0) / item.total;
         else progress.removeAttribute('value');
 
         const action = isActive(item) ? 'downloads-cancel' : item.file ? 'downloads-show' : '';

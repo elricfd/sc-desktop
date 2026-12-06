@@ -2,7 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 // preload.ts binds wheel listener at import: grab it via stubs
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
-vi.mock('electron', () => ({ contextBridge: { exposeInMainWorld: vi.fn() }, ipcRenderer: { send } }));
+vi.mock('electron', () => ({
+    contextBridge: { exposeInMainWorld: vi.fn() },
+    // invoke/on: the full-track button asks main whether it is worth showing, and is told when it changes
+    ipcRenderer: { send, invoke: vi.fn(async () => false), on: vi.fn() },
+}));
 
 class FakeScroller {
     nodeType = 1;

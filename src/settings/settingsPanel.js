@@ -199,7 +199,7 @@ const CHECKBOX_SETTINGS = [
     'hidePromotions', 'hideEventsNearYou', 'hideArtistUpsells', 'downloadsButtonAlways',
     'downloadUseAccount', 'minimizeToTray', 'navigationControlsEnabled', 'trackParserEnabled',
     'autoUpdaterEnabled', 'displayWhenIdling', 'displaySCSmallIcon', 'adBlocker',
-    'discordRichPresence', 'displayButtons', 'downloadDrmFallback', 'proxyEnabled',
+    'discordRichPresence', 'displayButtons', 'downloadDrmFallback', 'losslessDrm', 'losslessStream', 'proxyEnabled',
     'lastFmEnabled', 'webhookEnabled', 'richPresencePreviewEnabled',
 ];
 // take effect only on Apply (main's 'apply-changes'); button appears once one changes
@@ -213,6 +213,7 @@ const TEXT_SETTINGS = [
     'downloadPlaylistFolder',
     'ytDlpPath',
     'deemixPath',
+    'flacoraDir',
     'proxyHost',
     'proxyPort',
     'lastFmApiKey',
@@ -268,6 +269,29 @@ window.downloadsAPI = {
 document.getElementById('chooseDownloadFolder')?.addEventListener('click', async () => {
     // main shows folder picker and stores choice; this only displays it
     document.getElementById('downloadFolderPath').textContent = await ipcRenderer.invoke('choose-download-folder');
+});
+
+// stream mode: start the fast copy and swap in the lossless one, or wait for it
+document.getElementById('losslessFastStart')?.addEventListener('change', (e) => {
+    ipcRenderer.send('setting-changed', { key: 'losslessStreamMode', value: e.target.checked ? 'both' : 'lossless' });
+});
+
+// toggle stands for a two-value setting, so it is not in CHECKBOX_SETTINGS
+document.getElementById('losslessHires')?.addEventListener('change', (e) => {
+    ipcRenderer.send('setting-changed', { key: 'losslessQuality', value: e.target.checked ? 'hires' : 'cd' });
+});
+
+document.getElementById('installFlacora')?.addEventListener('click', async () => {
+    // main shows the file picker and unpacks; this only reports what happened
+    const result = await ipcRenderer.invoke('flacora-install');
+    if (!result) return;
+    const status = document.getElementById('flacoraStatus');
+    status.textContent = [
+        result.installed.length ? `Installed: ${result.installed.join(', ')}` : '',
+        ...result.failed,
+    ]
+        .filter(Boolean)
+        .join('\n');
 });
 
 document.getElementById('openDownloadFolder')?.addEventListener('click', () => {

@@ -213,6 +213,14 @@ export class SettingsManager {
             ${toggle('downloadsButtonAlways', 'showDownloadButton', store.get('downloadsButtonAlways', false))}
             ${toggle('downloadDrmFallback', 'downloadDrmFallback', store.get('downloadDrmFallback', true))}
             ${hint('downloadDrmFallbackDescription')}
+            ${toggle('losslessDrm', 'losslessDrm', store.get('losslessDrm', true))}
+            ${hint('losslessDrmDescription')}
+            <div class="row">
+                ${text('flacoraExtensions')}
+                <div class="buttons">${button('installFlacora', 'installFlacora')}</div>
+            </div>
+            <p class="hint path" id="flacoraStatus"></p>
+            ${toggle('losslessHires', 'losslessHires', store.get('losslessQuality', 'cd') === 'hires')}
             <details class="advanced">
                 ${text('advanced', 'summary')}
                 <label class="field">
@@ -229,6 +237,11 @@ export class SettingsManager {
                 </label>
                 <div class="field">${input('ytDlpPath', 'ytDlpPath', store.get('ytDlpPath', ''))}</div>
                 <div class="field">${input('deemixPath', 'deemixPath', store.get('deemixPath', ''))}</div>
+                <div class="field">${input('flacoraDir', 'flacoraDir', store.get('flacoraDir', ''))}</div>
+                ${toggle('losslessStream', 'losslessStream', store.get('losslessStream', false))}
+                ${hint('losslessStreamDescription')}
+                ${toggle('losslessFastStart', 'losslessFastStart', store.get('losslessStreamMode', 'both') === 'both')}
+                ${hint('losslessFastStartDescription')}
                 ${hint('downloadsDescription')}
             </details>`,
                 ),

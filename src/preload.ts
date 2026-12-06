@@ -93,6 +93,7 @@ function cleanShareDialog(): void {
 let lastPageInfo = '';
 setInterval(() => {
     addDownloadButtons();
+    addPlayFullButton();
     cleanShareDialog();
     watchFrames();
 
@@ -124,6 +125,52 @@ setInterval(() => {
     lastPageInfo = key;
     ipcRenderer.send('soundcloud:page-info', info);
 }, 500);
+
+// full track instead of the 30-second preview, for an account without Go+
+// only offered when the setting is on and a downloader extension is installed; main decides
+let losslessReady = false;
+void ipcRenderer
+    .invoke('lossless-available')
+    .then((ready) => {
+        losslessReady = ready === true;
+    })
+    .catch(() => {
+        losslessReady = false;
+    });
+
+// the setting changed while this page was open: main already knows whether the button applies now
+ipcRenderer.on('lossless-changed', (_event, ready: unknown) => {
+    losslessReady = ready === true;
+});
+
+const PLAY_FULL_ICON =
+    '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4 3.5v9l7-4.5-7-4.5Z" fill="currentColor"/><path d="M12 2.5v11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+function addPlayFullButton(): void {
+    if (!losslessReady) return;
+    const play = document.querySelector('.playControls__play');
+    const row = play?.parentElement;
+    if (!row || row.querySelector('.scrpc-playfull')) return;
+
+    const link = document.querySelector<HTMLAnchorElement>('.playbackSoundBadge__titleLink');
+    const url = link?.href ?? '';
+    // sets and profiles have no single track to look up
+    if (!/^https:\/\/soundcloud\.com\/[^/]+\/[^/]+$/.test(url)) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'scrpc-playfull sc-button sc-button-secondary sc-button-icon sc-button-small';
+    button.title = 'Play full track';
+    button.setAttribute('aria-label', 'Play full track');
+    button.innerHTML = `<div>${PLAY_FULL_ICON}</div>`;
+    button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!e.isTrusted) return; // ignore page-synthesized clicks
+        const artist = document.querySelector('.playbackSoundBadge__lightLink')?.textContent?.trim() ?? '';
+        ipcRenderer.send('soundcloud:play-full', { url, title: link?.textContent?.trim() ?? '', artist });
+    });
+    row.append(button);
+}
 
 // two-finger swipes arrive as horizontal wheel events: map to back/forward (3-finger swipe is in main.ts)
 // sandboxed preload cannot require local modules, so this lives here, not in utils/

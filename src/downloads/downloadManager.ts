@@ -8,6 +8,8 @@ import type { ThemeColors } from '../utils/colorExtractor';
 import { applyNavigationPolicy } from '../utils/navigationPolicy';
 import { appUrl, cspMetaTag, provideDocument } from '../utils/appProtocol';
 import { markTrustedSender, trustedHandle, trustedOn } from '../utils/ipcGuard';
+import { Extensions, runExtension } from './flacoraRunner';
+import { resolveSources, type Source } from '../utils/lossless';
 import {
     authConfig,
     buildArgs,
@@ -59,6 +61,12 @@ interface DownloadItem {
     drm: string[];
     /** how many of `files` are YouTube copies of DRM tracks */
     lowQuality: number;
+    /** how many of `files` came from a lossless service instead */
+    lossless: number;
+    /** service the lossless copies came from, for the popup */
+    source: string;
+    /** 0..1 while a Flacora extension reports progress of its own */
+    percent: number | null;
     error: string;
 }
 
@@ -80,6 +88,8 @@ export class DownloadManager {
     private auth = new Map<number, string>();
     private nextId = 1;
     private pushTimer: NodeJS.Timeout | null = null;
+    /** Flacora extensions; shared with the player, so one install serves both */
+    public readonly extensions: Extensions;
 
     /** `onChange` gets active count and list, for views beside popup */
     constructor(
@@ -90,6 +100,10 @@ export class DownloadManager {
         this.parentWindow = parentWindow;
         this.store = store;
         this.onChange = onChange;
+        this.extensions = new Extensions(
+            () => store.get('flacoraDir', ''),
+            join(app.getPath('userData'), 'flacora'),
+        );
 
         // earlier downloads, as `save` left them
         const history: unknown = store.get('downloadHistory', []);
@@ -129,6 +143,9 @@ export class DownloadManager {
             skipped: [],
             drm: [],
             lowQuality: 0,
+            lossless: 0,
+            source: '',
+            percent: null,
             error: '',
         });
         this.show();
@@ -284,6 +301,40 @@ export class DownloadManager {
                 }
             };
 
+            // A Go+ track from the service that has the release: Flacora's downloaders take the link
+            // without an account, and what they write is the real file rather than a YouTube copy
+            const fromLossless = async (source: Source, target: string) => {
+                item.source = source.service;
+                const run = await runExtension(source, {
+                    paths: this.extensions.paths(),
+                    temp: app.getPath('temp'),
+                    quality: this.store.get('losslessQuality', 'cd') === 'hires' ? 'hires' : 'cd',
+                    cancelled,
+                    onChild: (next) => this.processes.set(item.id, next),
+                    onProgress: (value) => {
+                        item.percent = value;
+                        this.changed();
+                    },
+                    onStage: () => {
+                        item.status = 'processing';
+                        this.changed();
+                    },
+                });
+                try {
+                    if (!run.file || cancelled()) {
+                        if (run.error) console.warn(`Flacora ${source.installed.manifest.id}: ${run.error}`);
+                        item.source = '';
+                        return '';
+                    }
+                    const file = join(target, basename(run.file).replace(/[\\/:*?"<>|]/g, '_'));
+                    mkdirSync(target, { recursive: true });
+                    copyFileSync(run.file, file);
+                    return file;
+                } finally {
+                    run.cleanup();
+                }
+            };
+
             const tracks = new Map<string, TrackInfo>();
             try {
                 item.status = 'processing';
@@ -303,6 +354,9 @@ export class DownloadManager {
                 const target = first ? dirname(first) : folder;
                 const deemix = (this.store.get('deemixPath', '') as string).trim();
                 const elsewhere = this.store.get('downloadDrmFallback', true);
+                // the folder is read once per download: a settings change applies to the next one
+                const installed = this.extensions.installed();
+                const lossless = this.store.get('losslessDrm', true) as boolean;
 
                 for (const id of [...drm]) {
                     const track = tracks.get(id);
@@ -314,15 +368,30 @@ export class DownloadManager {
                         total: null,
                         speed: null,
                         eta: null,
+                        percent: null,
                     });
                     item.title = track.title;
                     this.changed();
 
-                    // Deezer no-answer or failed copy: fall through to YouTube
-                    let file = deemix ? await fromDeezer(deemix, track, target).catch(() => '') : '';
+                    // lossless first: the only copy that is neither a preview nor a re-upload
+                    let file = '';
+                    if (lossless && installed.length && !cancelled()) {
+                        const sources = await resolveSources(installed, track).catch(() => []);
+                        // next downloader when one fails: they depend on servers that come and go
+                        for (const source of sources) {
+                            if (file || cancelled()) break;
+                            file = await fromLossless(source, target).catch(() => '');
+                        }
+                        if (file) item.lossless++;
+                    }
 
-                    if (!file && !cancelled()) {
-                        await step(binary, searchArgs(track, { folder: target, tags }), (line) => {
+                    // Deezer no-answer or failed copy: fall through to YouTube
+                    if (!file && deemix) file = await fromDeezer(deemix, track, target).catch(() => '');
+
+                    // length first, then any hit: no YouTube copy of the same length is no reason to skip
+                    for (const match of [track.duration, null]) {
+                        if (file || cancelled()) break;
+                        await step(binary, searchArgs(track, { folder: target, tags, duration: match }), (line) => {
                             const parsed = parseLine(line);
                             if (!parsed || cancelled()) return;
                             if ('file' in parsed) file = parsed.file;
@@ -333,8 +402,8 @@ export class DownloadManager {
                             }
                             this.changed();
                         });
-                        if (file) item.lowQuality++;
                     }
+                    if (file) item.lowQuality++;
 
                     if (!file) continue;
                     files.add(file);
