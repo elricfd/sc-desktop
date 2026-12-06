@@ -14,7 +14,7 @@ Electron app it replaces, and plays Go+ without Electron's Widevine signing.
 
 Started as a fork of [richardhbtz/soundcloud-rpc](https://github.com/richardhbtz/soundcloud-rpc). The Electron app lives
 on in the [`electron-client`](https://github.com/elricfd/sc-desktop/tree/electron-client) branch; its last release is
-[v2.1.0](https://github.com/elricfd/sc-desktop/releases/tag/v2.1.0).
+[v2.2.0](https://github.com/elricfd/sc-desktop/releases/tag/v2.2.0), which points its users here.
 
 <img src="assets/preview/soundcloud-preview-dark.webp" alt="sc-desktop in dark mode" />
 
@@ -26,6 +26,8 @@ on in the [`electron-client`](https://github.com/elricfd/sc-desktop/tree/electro
 
 - Tabs, with an address bar in the active tab and search suggestions in the title bar
 - Downloads tracks, albums and playlists with [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+- Downloads Go+ tracks in FLAC from Tidal, Qobuz, Deezer or Amazon Music with a
+  [Flacora](https://github.com/spotbye/Flacora) extension, without a Go+ account
 - Discord Rich Presence and Last.fm scrobbling
 - Blocks ads and trackers and hides SoundCloud's promos and Go+ upsells
 - Dark, OLED, light or system theme

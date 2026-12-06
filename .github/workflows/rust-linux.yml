@@ -25,6 +25,8 @@ jobs:
                 working-directory: spikes/tauri-fairplay
         env:
             GH_TOKEN: ${{ github.token }}
+            # the Electron app's last release, which tells its users about this client
+            ELECTRON_LAST: v2.2.0
         steps:
             - uses: actions/checkout@v4
             - run:
@@ -65,3 +67,14 @@ jobs:
                   # the release is made by release.ps1 / release.sh; none yet, nothing to add to
                   gh release view "rust-v$version" >/dev/null 2>&1 || { echo "no release rust-v$version"; exit 0; }
                   gh release upload "rust-v$version" "$name.zip" "$name.AppImage" --clobber
+            # Electron's updater reads latest*.yml from whichever release is Latest, now this one:
+            # carry its last release's manifests here so Electron users still reach it. Windows and
+            # Linux resolve file names against this tag, hence ../<tag>/; the Mac updater
+            # (macUpdate.ts) builds its own URL from the version and takes plain names only.
+            - name: Electron's update manifests
+              if: github.event_name == 'release'
+              run: |
+                  cd "$RUNNER_TEMP"
+                  gh release download "$ELECTRON_LAST" -R "$GITHUB_REPOSITORY" -p 'latest*.yml' --clobber
+                  sed -i -E "s#^(  - url|path): #\1: ../$ELECTRON_LAST/#" latest.yml latest-linux.yml
+                  gh release upload "rust-v$version" latest.yml latest-mac.yml latest-linux.yml -R "$GITHUB_REPOSITORY" --clobber
