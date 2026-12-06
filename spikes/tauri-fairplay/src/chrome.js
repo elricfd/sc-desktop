@@ -288,7 +288,7 @@
       <main>
         <section data-tab="general"><h2>Accounts</h2>
           <ul class="pocAccountsList"></ul>
-          <p class="hint">Each account signs in separately; switching restarts the app.</p>
+          <p class="hint">Switching restarts the app.</p>
           <h2>Window</h2>
           <label class="row"><span>Back and forward buttons</span><span class="toggle"><input type="checkbox" data-setting="navButtons"><span class="slider"></span></span></label>
           <label class="row"><span>Minimize to tray</span><span class="toggle"><input type="checkbox" data-setting="minimizeToTray"><span class="slider"></span></span></label>
@@ -300,7 +300,7 @@
           <div class="buttons"><button class="btn" data-dl-open>Open folder</button></div>
           <label class="row"><span>Download buttons</span><span class="toggle"><input type="checkbox" data-setting="downloadButton"><span class="slider"></span></span></label>
           <label class="row"><span>Downloads in window bar</span><span class="toggle"><input type="checkbox" data-setting="downloadBarButton"><span class="slider"></span></span></label>
-          <p class="hint">Off hides the button; the list opens by itself when a download starts.</p>
+          <p class="hint">The list still opens when a download starts.</p>
           <label class="row"><span>Download with my account</span><span class="toggle"><input type="checkbox" data-setting="downloadUseAccount"><span class="slider"></span></span></label>
           <p class="hint">Needed for full Go+ downloads.</p>
           <label class="field"><span>File name</span><input class="textInput" data-setting="downloadTemplate" placeholder="%(uploader)s - %(title)s.%(ext)s" spellcheck="false"></label>
