@@ -48,13 +48,13 @@ Get them from the [releases](https://github.com/elricfd/sc-desktop/releases) pag
 ### Go+ on Linux
 
 WebKitGTK has no DRM, so the AppImage plays free tracks and Go+ previews only. For Go+,
-[`spikes/tauri-fairplay/install-linux.sh`](spikes/tauri-fairplay/install-linux.sh) builds and installs the app with its
+[`install-linux.sh`](install-linux.sh) builds and installs the app with its
 own player under `~/.local/opt/soundcloud-rust`: GStreamer and the Widevine library a browser on the machine has already
 downloaded (Chrome, Helium, Brave, Vivaldi, Edge or Firefox). Its launcher opens the custom UI (`UI=custom`), where Go+
-plays. Details in [the client's README](spikes/tauri-fairplay/README.md).
+plays. Details in [the client's README](docs/CLIENT.md).
 
 A non-Go+ account gets SoundCloud's 30-second preview of a Go+ track on every platform; that is the account's plan.
-The Rust client's custom UI plays the full track from YouTube instead (`spikes/tauri-fairplay/src/stream.rs`), and falls
+The Rust client's custom UI plays the full track from YouTube instead (`src/stream.rs`), and falls
 back to the preview when YouTube has no match of the same length.
 
 ### Downloads
@@ -93,11 +93,10 @@ quit. Settings → Advanced turns this off.
 
 ## Building
 
-The client is in [`spikes/tauri-fairplay`](spikes/tauri-fairplay). You need [Rust](https://rustup.rs/); on Linux also
+You need [Rust](https://rustup.rs/); on Linux also
 the `webkit2gtk4.1`, `gtk3`, `libsoup3` and `libayatana-appindicator-gtk3` development packages.
 
 ```bash
-cd spikes/tauri-fairplay
 cargo run --release
 ```
 
@@ -106,9 +105,9 @@ cargo run --release
 
 ### Releases
 
-Bump `version` in `spikes/tauri-fairplay/Cargo.toml`, then `./release.sh --publish` on a Mac and
+Bump `version` in `Cargo.toml`, then `./release.sh --publish` on a Mac and
 `.\release.ps1 -Publish` on Windows. Whichever runs first creates the `rust-v<version>` release; GitHub Actions adds the
-Linux AppImage and zip when it is published. See [the client's README](spikes/tauri-fairplay/README.md#releases).
+Linux AppImage and zip when it is published. See [the client's README](docs/CLIENT.md#releases).
 
 ## Credits
 

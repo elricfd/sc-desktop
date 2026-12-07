@@ -1,4 +1,4 @@
-# Linux builds of the Rust client (spikes/tauri-fairplay) for its rust-v<version>
+# Linux builds of the Rust client for its rust-v<version>
 # release: an AppImage to install from and the binary's zip. Windows and macOS
 # builds come from release.ps1 / release.sh.
 name: Rust client Linux
@@ -20,9 +20,6 @@ jobs:
         # (libunwind-dev: the runner's libunwind-14-dev blocks libgstreamer1.0-dev)
         # oldest runner with WebKitGTK 4.1: older glibc, runs on more distros
         runs-on: ubuntu-22.04
-        defaults:
-            run:
-                working-directory: spikes/tauri-fairplay
         env:
             GH_TOKEN: ${{ github.token }}
             # the Electron app's last release, which tells its users about this client
@@ -45,7 +42,7 @@ jobs:
                   # bundle them (linuxdeploy's gtk plugin) if distros without them matter
                   install -Dm755 target/release/fairplay-spike AppDir/usr/bin/fairplay-spike
                   ln -s usr/bin/fairplay-spike AppDir/AppRun
-                  cp ../../assets/icons/soundcloud.svg AppDir/soundcloud-rust.svg
+                  cp assets/icons/soundcloud.svg AppDir/soundcloud-rust.svg
                   printf '[Desktop Entry]\nType=Application\nName=SoundCloud\nExec=fairplay-spike\nIcon=soundcloud-rust\nCategories=AudioVideo;Audio;Music;\nStartupWMClass=soundcloud-rust\nTerminal=false\n' > AppDir/soundcloud-rust.desktop
                   curl -sSfLo appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
                   echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum -c
@@ -61,7 +58,7 @@ jobs:
             - uses: actions/upload-artifact@v4
               with:
                   name: soundcloud-rust-linux
-                  path: spikes/tauri-fairplay/soundcloud-rust-*-linux-x86_64.*
+                  path: soundcloud-rust-*-linux-x86_64.*
             - name: Upload to the release
               run: |
                   # the release is made by release.ps1 / release.sh; none yet, nothing to add to

@@ -852,7 +852,7 @@ fn chrome_state(id: u32) -> String {
         lastfm::status(),
         env!("CARGO_PKG_VERSION"),
         accounts::load(&data_dir()),
-        serde_json::Value::from(include_str!("../../../themes/OLED.css"))
+        serde_json::Value::from(include_str!("../themes/OLED.css"))
     )
 }
 
@@ -979,7 +979,7 @@ fn custom_html(settings: &serde_json::Value) -> String {
     let clean = serde_json::to_string(include_str!("clean.js")).unwrap().replace("</script", "<\\/script");
     // as chrome.js gets them (chrome_state): accounts, version, the OLED theme
     let accounts = accounts::load(&data_dir()).to_string().replace("</script", "<\\/script");
-    let oled = serde_json::Value::from(include_str!("../../../themes/OLED.css")).to_string().replace("</script", "<\\/script");
+    let oled = serde_json::Value::from(include_str!("../themes/OLED.css")).to_string().replace("</script", "<\\/script");
     let app_version = env!("CARGO_PKG_VERSION");
     include_str!("custom.html")
         .replacen("/*SC_STYLES*/", &css, 1)

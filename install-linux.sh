@@ -13,7 +13,7 @@ install -Dm755 target/release/fairplay-spike "$prefix/bin/fairplay-spike"
 # the app looks for it beside bin/; its libraries find each other by rpath
 linux-drm/build.sh "$prefix/linux-drm"
 # the Electron app's icon, as its SVG
-install -Dm644 ../../assets/icons/soundcloud.svg "$share/icons/hicolor/scalable/apps/soundcloud-rust.svg"
+install -Dm644 assets/icons/soundcloud.svg "$share/icons/hicolor/scalable/apps/soundcloud-rust.svg"
 rm -f "$share/icons/hicolor/512x512/apps/soundcloud-rust.png"
 mkdir -p "$share/applications"
 cat > "$share/applications/soundcloud-rust.desktop" <<EOF
