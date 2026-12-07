@@ -1,5 +1,0 @@
-onlyBuiltDependencies:
-    - core-js
-    - electron
-    - electron-winstaller
-    - register-scheme

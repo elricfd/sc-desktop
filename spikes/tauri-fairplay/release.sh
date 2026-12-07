@@ -3,7 +3,7 @@
 # signed with the Apple Development identity, its update zip and a .dmg to
 # install from in target/release/bundle. With --publish it also makes the
 # GitHub release the updater reads (src/updater.rs): tag rust-v<version>,
-# the repo's latest release (the Electron app's are on the electron-client branch).
+# the repo's latest release (the Electron app's last is v2.2.0).
 # Bump `version` in Cargo.toml first.
 set -euo pipefail
 cd "${0:A:h}"

@@ -2,8 +2,8 @@
 
 sc-desktop itself: a small Rust program around the system webview,
 using [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) (WKWebView on macOS, WebView2
-on Windows). It shows soundcloud.com under its own title bar, as the Electron app it replaced did (that app is on the
-`electron-client` branch).
+on Windows). It shows soundcloud.com under its own title bar, as the Electron app it replaced did (its last release is
+`v2.2.0`).
 
 The point is Go+ playback without Electron's Widevine signing: on macOS, WKWebView plays it through FairPlay, and on
 Windows, WebView2 plays it through PlayReady.
