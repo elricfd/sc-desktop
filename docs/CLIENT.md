@@ -67,7 +67,7 @@ On macOS, sign the binary (any Apple Development certificate) so the Keychain re
 builds:
 
 ```bash
-codesign --force --sign "Apple Development: …" --identifier com.elricfd.fairplay-spike target/release/fairplay-spike
+codesign --force --sign "Apple Development: …" --identifier com.elricfd.fairplay-spike target/release/soundcloud
 ```
 
 ## Releases

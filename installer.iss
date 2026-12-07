@@ -37,7 +37,7 @@ FinishedLabel=It's in the Start menu, and keeps itself up to date.
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
-Source: "target\release\fairplay-spike.exe"; DestDir: "{app}"; DestName: "SoundCloud.exe"; Flags: ignoreversion
+Source: "target\release\soundcloud.exe"; DestDir: "{app}"; DestName: "SoundCloud.exe"; Flags: ignoreversion
 
 [InstallDelete]
 ; the copy release.ps1 -Install made before there was an installer

@@ -17,7 +17,7 @@ dmg=$out/soundcloud-rust-$version-macos-$arch.dmg
 
 cargo build --release
 rm -rf "$out" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/fairplay-spike "$app/Contents/MacOS/"
+cp target/release/soundcloud "$app/Contents/MacOS/"
 cp assets/icons/soundcloud-mac.icns "$app/Contents/Resources/app.icns"
 # The bundle id stays fairplay-spike: WebKit keeps the sign-in under it
 # (~/Library/WebKit/fairplay-spike, HTTPStorages/fairplay-spike.binarycookies).
@@ -28,7 +28,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleName</key><string>SoundCloud</string>
   <key>CFBundleDisplayName</key><string>SoundCloud</string>
   <key>CFBundleIdentifier</key><string>fairplay-spike</string>
-  <key>CFBundleExecutable</key><string>fairplay-spike</string>
+  <key>CFBundleExecutable</key><string>soundcloud</string>
   <key>CFBundleIconFile</key><string>app</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>

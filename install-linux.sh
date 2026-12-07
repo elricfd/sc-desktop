@@ -9,7 +9,8 @@ prefix=${PREFIX:-$HOME/.local/opt/soundcloud-rust}
 share=${XDG_DATA_HOME:-$HOME/.local/share}
 
 cargo build --release
-install -Dm755 target/release/fairplay-spike "$prefix/bin/fairplay-spike"
+install -Dm755 target/release/soundcloud "$prefix/bin/soundcloud"
+rm -f "$prefix/bin/fairplay-spike" # the binary's old name
 # the app looks for it beside bin/; its libraries find each other by rpath
 linux-drm/build.sh "$prefix/linux-drm"
 # the Electron app's icon, as its SVG
@@ -21,7 +22,7 @@ cat > "$share/applications/soundcloud-rust.desktop" <<EOF
 Type=Application
 Name=SoundCloud
 Comment=SoundCloud in the Rust client, with Go+
-Exec=env UI=custom $prefix/bin/fairplay-spike
+Exec=env UI=custom $prefix/bin/soundcloud
 Icon=soundcloud-rust
 Categories=AudioVideo;Audio;Music;
 StartupWMClass=soundcloud-rust

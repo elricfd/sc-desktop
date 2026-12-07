@@ -18,7 +18,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 New-Item -ItemType Directory -Force $out | Out-Null
 Remove-Item $zip, $setup -ErrorAction SilentlyContinue
 # the updater takes the zip's one exe, whatever the installed copy is called
-Copy-Item target\release\fairplay-spike.exe "$out\SoundCloud.exe" -Force
+Copy-Item target\release\soundcloud.exe "$out\SoundCloud.exe" -Force
 Compress-Archive -Path "$out\SoundCloud.exe" -DestinationPath $zip
 Remove-Item "$out\SoundCloud.exe"
 

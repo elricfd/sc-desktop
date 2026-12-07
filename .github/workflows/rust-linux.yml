@@ -37,13 +37,13 @@ jobs:
                   name=soundcloud-rust-$version-linux-x86_64
                   echo "version=$version" >> "$GITHUB_ENV"
                   echo "name=$name" >> "$GITHUB_ENV"
-                  zip -j "$name.zip" target/release/fairplay-spike
+                  zip -j "$name.zip" target/release/soundcloud
                   # ponytail: WebKitGTK 4.1 and GStreamer come from the system, not the AppImage;
                   # bundle them (linuxdeploy's gtk plugin) if distros without them matter
-                  install -Dm755 target/release/fairplay-spike AppDir/usr/bin/fairplay-spike
-                  ln -s usr/bin/fairplay-spike AppDir/AppRun
+                  install -Dm755 target/release/soundcloud AppDir/usr/bin/soundcloud
+                  ln -s usr/bin/soundcloud AppDir/AppRun
                   cp assets/icons/soundcloud.svg AppDir/soundcloud-rust.svg
-                  printf '[Desktop Entry]\nType=Application\nName=SoundCloud\nExec=fairplay-spike\nIcon=soundcloud-rust\nCategories=AudioVideo;Audio;Music;\nStartupWMClass=soundcloud-rust\nTerminal=false\n' > AppDir/soundcloud-rust.desktop
+                  printf '[Desktop Entry]\nType=Application\nName=SoundCloud\nExec=soundcloud\nIcon=soundcloud-rust\nCategories=AudioVideo;Audio;Music;\nStartupWMClass=soundcloud-rust\nTerminal=false\n' > AppDir/soundcloud-rust.desktop
                   curl -sSfLo appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
                   echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" | sha256sum -c
                   chmod +x appimagetool

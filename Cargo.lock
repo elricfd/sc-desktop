@@ -741,38 +741,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fairplay-spike"
-version = "0.2.0"
-dependencies = [
- "block2",
- "cairo-rs",
- "gio-sys 0.18.1",
- "glib-sys 0.18.1",
- "gobject-sys 0.18.0",
- "gstreamer",
- "gtk",
- "keyring",
- "libc",
- "md5",
- "muda",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-web-kit",
- "png",
- "serde_json",
- "tao",
- "tray-icon",
- "ureq",
- "webkit2gtk",
- "webkit2gtk-sys",
- "webview2-com",
- "windows",
- "winresource",
- "wry",
-]
-
-[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2929,6 +2897,38 @@ name = "smallvec"
 version = "1.16.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
+
+[[package]]
+name = "soundcloud"
+version = "0.2.0"
+dependencies = [
+ "block2",
+ "cairo-rs",
+ "gio-sys 0.18.1",
+ "glib-sys 0.18.1",
+ "gobject-sys 0.18.0",
+ "gstreamer",
+ "gtk",
+ "keyring",
+ "libc",
+ "md5",
+ "muda",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "png",
+ "serde_json",
+ "tao",
+ "tray-icon",
+ "ureq",
+ "webkit2gtk",
+ "webkit2gtk-sys",
+ "webview2-com",
+ "windows",
+ "winresource",
+ "wry",
+]
 
 [[package]]
 name = "soup3"

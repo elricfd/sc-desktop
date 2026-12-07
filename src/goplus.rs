@@ -170,7 +170,7 @@ impl Player {
         playbin.set_property("volume", volume.clamp(0.0, 1.0));
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        let playlist = dir.join(format!("fairplay-spike-{}-{}.m3u8", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let playlist = dir.join(format!("soundcloud-{}-{}.m3u8", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
         Ok(Player {
             playbin,
             state: Arc::new(Mutex::new(State { want_playing: true, ..State::default() })),
