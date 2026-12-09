@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const API: &str = "https://ws.audioscrobbler.com/2.0/";
@@ -42,11 +42,26 @@ pub fn status() -> Value {
         .unwrap_or(json!({ "connected": false }))
 }
 
+fn agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(10)))
+            .http_status_as_error(false)
+            .build()
+            .into()
+    })
+}
+
 /// Last.fm's signature: md5 of the sorted key+value pairs, then the secret.
 pub fn sign(params: &BTreeMap<String, String>, secret: &str) -> String {
-    let mut s: String = params.iter().filter(|(k, _)| *k != "format").map(|(k, v)| format!("{k}{v}")).collect();
-    s.push_str(secret);
-    format!("{:x}", md5::compute(s))
+    let mut ctx = md5::Context::new();
+    for (k, v) in params.iter().filter(|(k, _)| *k != "format") {
+        ctx.consume(k.as_bytes());
+        ctx.consume(v.as_bytes());
+    }
+    ctx.consume(secret.as_bytes());
+    format!("{:x}", ctx.finalize())
 }
 
 fn call(method: &str, mut params: BTreeMap<String, String>, secret: &str) -> Result<Value, String> {
@@ -54,12 +69,7 @@ fn call(method: &str, mut params: BTreeMap<String, String>, secret: &str) -> Res
     let sig = sign(&params, secret);
     params.insert("api_sig".into(), sig);
     params.insert("format".into(), "json".into());
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut res = agent.post(API).send_form(params.iter().map(|(k, v)| (k.as_str(), v.as_str()))).map_err(|e| e.to_string())?;
+    let mut res = agent().post(API).send_form(params.iter().map(|(k, v)| (k.as_str(), v.as_str()))).map_err(|e| e.to_string())?;
     let text = res.body_mut().read_to_string().map_err(|e| e.to_string())?;
     let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     match v.get("error") {
@@ -174,10 +184,25 @@ pub fn run(rx: Receiver<String>, enabled: Arc<AtomicBool>) {
     let mut creds_cache: Option<Option<Creds>> = None;
     let mut cur: Option<Listen> = None;
     loop {
-        let msg = match rx.recv_timeout(Duration::from_secs(1)) {
-            Ok(m) => Some(m),
-            Err(RecvTimeoutError::Timeout) => None,
-            Err(RecvTimeoutError::Disconnected) => return,
+        let wait = cur.as_ref().and_then(|l| {
+            let since = l.playing_since?;
+            if l.scrobbled || l.duration <= 30.0 {
+                return None;
+            }
+            let target = (l.duration / 2.0).min(240.0);
+            let remaining = (target - (l.played + since.elapsed().as_secs_f64())).max(0.0);
+            Some(Duration::from_secs_f64(remaining))
+        });
+        let msg = match wait {
+            Some(dur) => match rx.recv_timeout(dur) {
+                Ok(m) => Some(m),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            },
+            None => match rx.recv() {
+                Ok(m) => Some(m),
+                Err(_) => return,
+            },
         };
         let on = enabled.load(Ordering::Relaxed);
         if msg.as_deref() == Some(RELOAD) {

@@ -68,6 +68,8 @@ enum Ev {
     // a new tab that has drawn its page (or waited long enough) comes on
     ShowTab(u32),
     LoadTab(u32, String),
+    // unload idle non-playing background tabs to reclaim webview memory
+    PruneTabs,
     Tray(tray::Action),
     // Linux: yt-dlp found the full track (or did not), from the <audio> stand-in
     #[cfg(target_os = "linux")]
@@ -79,12 +81,15 @@ enum Ev {
     RemoveStore(String),
 }
 
-/// One page per tab, as the Electron app's BrowserViews; only the shown one is visible.
+/// One page per tab, as the Electron app's BrowserViews; idle non-playing background tabs unload (`view: None`)
 struct Tab {
     id: u32,
-    view: View,
+    view: Option<View>,
+    url: String,
     // what its title bar last reported: { title, path, icon }
     info: serde_json::Value,
+    playing: bool,
+    last_active: std::time::Instant,
 }
 
 // The webview profile every tab shares: WebView2's or WebKitGTK's folder on
@@ -178,8 +183,9 @@ fn main() -> wry::Result<()> {
 
     let url = std::env::args().nth(1).unwrap_or_else(|| HOME.into());
     let adblock = on("ADBLOCK", setting("adblock"));
-    let custom = std::env::var("UI").as_deref() == Ok("custom");
-    let trace = on("TRACE", false);
+    // default: SoundCloud-styled custom UI (~50% less RAM); UI=web restores raw site
+    let custom = !hosted() && std::env::var("UI").as_deref() != Ok("web");
+    let trace = cfg!(any(debug_assertions, feature = "devtools")) && on("TRACE", false);
     // Discord can be switched off and on from the settings panel while running.
     let mut discord = on("DISCORD", setting("discord"));
     let (np_tx, np_rx) = std::sync::mpsc::channel::<String>();
@@ -291,20 +297,33 @@ fn main() -> wry::Result<()> {
     let mut active = 0u32;
     let mut pending: Option<u32>; // a new tab (or the first page) waiting to come on
     let mut window_shown = false; // the window starts hidden
+    let mut window_visible = false;
+    let mut window_focused = false;
     let mut next_id = 0u32;
     // Rules first, then the page, so its first requests are filtered too.
-    let tab_proxy = proxy.clone();
-    let open_tab = move |id: u32, url: String, window: &tao::window::Window, context: &mut Ctx| -> wry::Result<Tab> {
-        let view = build_tab(id, window, &tab_proxy, custom, trace, context)?;
-        let p = tab_proxy.clone();
+    let create_view = move |id: u32, url: String, window: &tao::window::Window, context: &mut Ctx, proxy: &tao::event_loop::EventLoopProxy<Ev>| -> wry::Result<View> {
+        let view = build_tab(id, window, proxy, custom, trace, context)?;
+        let p = proxy.clone();
         let load = move || {
             let _ = p.send_event(Ev::LoadTab(id, url.clone()));
         };
         if adblock { adblock::install(&view, load) } else { load() }
-        Ok(Tab { id, view, info: serde_json::json!({}) })
+        Ok(view)
     };
-    tabs.push(open_tab(next_id, url, &window, &mut context)?);
-    let _ = tabs[0].view.set_bounds(tab_bounds(&window, true));
+    let discard_secs: u64 = std::env::var("TAB_DISCARD_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(300);
+    if discard_secs > 0 && !custom && !hosted() {
+        let p = proxy.clone();
+        let step = (discard_secs / 2).clamp(2, 60);
+        std::thread::spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(step));
+            if p.send_event(Ev::PruneTabs).is_err() {
+                break;
+            }
+        });
+    }
+    let first_view = create_view(next_id, url.clone(), &window, &mut context, &proxy)?;
+    let _ = first_view.set_bounds(tab_bounds(&window, true));
+    tabs.push(Tab { id: next_id, view: Some(first_view), url, info: serde_json::json!({}), playing: false, last_active: std::time::Instant::now() });
     pending = Some(next_id);
     let p = proxy.clone();
     std::thread::spawn(move || {
@@ -315,47 +334,67 @@ fn main() -> wry::Result<()> {
 
     // Closing hides the window when "Minimize to tray" is on (the default, as
     // in the Electron app); the tray, the Dock or Quit bring it back or end it.
-    let close = |window: &tao::window::Window, flow: &mut ControlFlow| {
+    let close = |window: &tao::window::Window, tabs: &[Tab], active: u32, pending: Option<u32>, window_visible: &mut bool, flow: &mut ControlFlow| {
         // hidden only where the tray icon can bring it back
         if load_settings()["minimizeToTray"].as_bool().unwrap_or(true) && tray::shown() {
             window.set_visible(false);
+            *window_visible = false;
+            sync_memory_usage(tabs, active, pending, false, false);
         } else {
             *flow = ControlFlow::Exit;
         }
     };
-    let show = |window: &tao::window::Window| {
+    let show = |window: &tao::window::Window, tabs: &[Tab], active: u32, pending: Option<u32>, window_visible: &mut bool, window_focused: &mut bool| {
         window.set_visible(true);
         window.set_minimized(false);
         window.set_focus();
+        *window_visible = true;
+        *window_focused = true;
+        sync_memory_usage(tabs, active, pending, true, true);
     };
     // every tab's bar lists all of them
     let send_tabs = |tabs: &[Tab]| {
         let state = serde_json::json!({ "tabs": tabs.iter().map(|t| serde_json::json!({ "id": t.id, "info": t.info })).collect::<Vec<_>>() });
         for t in tabs {
-            let _ = t.view.evaluate_script(&format!("window.__tabs && window.__tabs({state})"));
+            if let Some(v) = &t.view {
+                let _ = v.evaluate_script(&format!("window.__tabs && window.__tabs({state})"));
+            }
         }
     };
-    // The others move off the window rather than hide: a hidden WebView2 stops
-    // drawing and shows a blank frame when it comes back.
-    let activate = |tabs: &[Tab], id: u32, window: &tao::window::Window| {
-        for t in tabs {
-            let _ = t.view.set_bounds(tab_bounds(window, t.id == id));
+    // windows: off-screen bounds avoid WebView2 blank frame on unhide
+    // macos: hide settled inactive tabs; windows: low memory usage on inactive tabs
+    let activate = move |tabs: &mut [Tab], id: u32, pending: Option<u32>, window: &tao::window::Window, context: &mut Ctx, proxy: &tao::event_loop::EventLoopProxy<Ev>, window_on_screen: bool, window_focused: bool| {
+        let now = std::time::Instant::now();
+        if let Some(t) = tabs.iter_mut().find(|t| t.id == id) {
+            t.last_active = now;
+            if t.view.is_none() {
+                match create_view(t.id, t.url.clone(), window, context, proxy) {
+                    Ok(v) => t.view = Some(v),
+                    Err(e) => eprintln!("tabs: could not restore: {e}"),
+                }
+            }
         }
-        if let Some(t) = tabs.iter().find(|t| t.id == id) {
+        for t in tabs.iter() {
+            if let Some(v) = &t.view {
+                let _ = v.set_bounds(tab_bounds(window, t.id == id));
+            }
+        }
+        sync_memory_usage(tabs, id, pending, window_on_screen, window_focused);
+        if let Some(v) = tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
             #[cfg(target_os = "linux")]
             {
                 use gtk::prelude::StackExt;
                 use wry::WebViewExtUnix;
-                if let View::Wry(v) = &t.view {
+                if let View::Wry(v) = v {
                     STACK.with(|s| s.get().map(|s| s.set_visible_child(&v.webview())));
                 }
             }
-            let _ = t.view.focus();
+            let _ = v.focus();
         }
     };
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
-        let shown = tabs.iter().find(|t| t.id == active).map(|t| &t.view);
+        let shown = tabs.iter().find(|t| t.id == active).and_then(|t| t.view.as_ref());
         match event {
             // The tray (and the Dock icon) need the running app.
             Event::NewEvents(tao::event::StartCause::Init) => {
@@ -367,13 +406,13 @@ fn main() -> wry::Result<()> {
                 tray::set_dock_icon();
             }
             Event::UserEvent(Ev::Tray(tray::Action::Show)) => {
-                show(&window);
+                show(&window, &tabs, active, pending, &mut window_visible, &mut window_focused);
                 if let Some(v) = shown {
                     let _ = v.focus();
                 }
             }
             Event::UserEvent(Ev::Tray(tray::Action::Settings)) => {
-                show(&window);
+                show(&window, &tabs, active, pending, &mut window_visible, &mut window_focused);
                 if let Some(v) = shown {
                     let _ = v.evaluate_script("window.__openSettings && window.__openSettings()");
                 }
@@ -395,12 +434,12 @@ fn main() -> wry::Result<()> {
                 let _ = std::fs::remove_dir_all(data_dir().join(format!("browser-{id}")));
             }
             // a click on the Dock icon while the window is hidden
-            Event::Reopen { .. } => show(&window),
+            Event::Reopen { .. } => show(&window, &tabs, active, pending, &mut window_visible, &mut window_focused),
             Event::LoopDestroyed => {
                 // a browser outlives its DevTools pipe: tell it to go
                 #[cfg(target_os = "linux")]
                 for t in &tabs {
-                    if let View::Browser(page) = &t.view {
+                    if let Some(View::Browser(page)) = &t.view {
                         page.send("Browser.close", serde_json::json!({}));
                     }
                 }
@@ -409,7 +448,9 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(Ev::Js(js)) => {
                 for t in &tabs {
-                    let _ = t.view.evaluate_script(&js);
+                    if let Some(v) = &t.view {
+                        let _ = v.evaluate_script(&js);
+                    }
                 }
             }
             // The full track, from yt-dlp's address: the same player as a Go+
@@ -443,26 +484,50 @@ fn main() -> wry::Result<()> {
                 window.set_inner_size(tao::dpi::LogicalSize::new(w, h));
             }
             Event::UserEvent(Ev::LoadTab(id, url)) => {
-                if let Some(t) = tabs.iter().find(|t| t.id == id) {
+                if let Some(v) = tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
                     if custom {
-                        load_custom(&t.view, &settings);
+                        load_custom(v, &settings, &url);
                     } else {
-                        let _ = t.view.load_url(&url);
+                        let _ = v.load_url(&url);
                     }
                 }
+            }
+            Event::UserEvent(Ev::PruneTabs) => {
+                if discard_secs == 0 {
+                    return;
+                }
+                let cutoff = std::time::Duration::from_secs(discard_secs);
+                let mut discarded = false;
+                for t in &mut tabs {
+                    if t.id != active && pending != Some(t.id) && !t.playing && t.view.is_some() && t.last_active.elapsed() >= cutoff {
+                        t.view = None;
+                        discarded = true;
+                    }
+                }
+                #[cfg(target_os = "macos")]
+                if discarded {
+                    flush_webkit_memory_cache(&tabs);
+                }
+                #[cfg(not(target_os = "macos"))]
+                let _ = discarded;
             }
             Event::UserEvent(Ev::ShowTab(id)) => {
                 if !window_shown && !hosted() {
                     window_shown = true;
+                    window_visible = true;
+                    window_focused = true;
                     window.set_visible(true);
                     window.set_focus();
                 }
-                if pending == Some(id) && tabs.iter().any(|t| t.id == id) {
-                    active = id;
-                    activate(&tabs, active, &window);
-                }
                 if pending == Some(id) {
                     pending = None;
+                    if tabs.iter().any(|t| t.id == id) {
+                        if let Some(prev) = tabs.iter_mut().find(|t| t.id == active) {
+                            prev.last_active = std::time::Instant::now();
+                        }
+                        active = id;
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
+                    }
                 }
             }
             Event::UserEvent(Ev::NewTab(url, focus)) => {
@@ -476,8 +541,9 @@ fn main() -> wry::Result<()> {
                     }
                     return;
                 }
-                match open_tab(next_id, url, &window, &mut context) {
-                    Ok(tab) => {
+                match create_view(next_id, url.clone(), &window, &mut context, &proxy) {
+                    Ok(view) => {
+                        let tab = Tab { id: next_id, view: Some(view), url, info: serde_json::json!({}), playing: false, last_active: std::time::Instant::now() };
                         // right after the shown tab, as browsers place them
                         let at = tabs.iter().position(|t| t.id == active).map_or(tabs.len(), |i| i + 1);
                         tabs.insert(at, tab);
@@ -493,7 +559,7 @@ fn main() -> wry::Result<()> {
                             });
                         }
                         next_id += 1;
-                        activate(&tabs, active, &window);
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
                         send_tabs(&tabs);
                     }
                     Err(e) => eprintln!("tabs: could not open: {e}"),
@@ -505,21 +571,35 @@ fn main() -> wry::Result<()> {
                     return native_command(&mut goplus, cmd, &proxy);
                 }
                 use std::sync::atomic::Ordering;
-                let reply = |js: String| {
-                    if let Some(t) = tabs.iter().find(|t| t.id == from) {
-                        let _ = t.view.evaluate_script(&js);
+                let reply = |tabs: &[Tab], js: String| {
+                    if let Some(v) = tabs.iter().find(|t| t.id == from).and_then(|t| t.view.as_ref()) {
+                        let _ = v.evaluate_script(&js);
                     }
                 };
                 if let Some(np) = body.strip_prefix("np:") {
+                    if let Some(playing) = serde_json::from_str::<serde_json::Value>(np).ok().and_then(|v| v["playing"].as_bool()) {
+                        if let Some(t) = tabs.iter_mut().find(|t| t.id == from) {
+                            t.playing = playing;
+                        }
+                    }
                     if discord {
                         let _ = np_tx.send(np.to_string());
                     }
                     let _ = fm_tx.send(np.to_string());
+                } else if body == "sc:refresh-keys" {
+                    let p = proxy.clone();
+                    std::thread::spawn(move || {
+                        let payload = match fetch_sc_keys() {
+                            Ok(v) => v,
+                            Err(e) => serde_json::json!({ "error": e }),
+                        };
+                        let _ = p.send_event(Ev::Js(format!("window.__scKeys && window.__scKeys({payload})")));
+                    });
                 } else if let Some(json) = body.strip_prefix("lastfm:connect:") {
                     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
                     let (key, secret) = (v["key"].as_str().unwrap_or("").trim().to_string(), v["secret"].as_str().unwrap_or("").trim().to_string());
                     if key.is_empty() || secret.is_empty() {
-                        return reply(format!("window.__lastfmStatus && window.__lastfmStatus({})", serde_json::json!({ "state": "error", "message": "Enter your API key and secret first." })));
+                        return reply(&tabs, format!("window.__lastfmStatus && window.__lastfmStatus({})", serde_json::json!({ "state": "error", "message": "Enter your API key and secret first." })));
                     }
                     let (p, fm_tx) = (proxy.clone(), fm_tx.clone());
                     lastfm::connect(key, secret, move |v| {
@@ -545,7 +625,9 @@ fn main() -> wry::Result<()> {
                     save_settings(&new);
                     // the other tabs' panels and themes follow
                     for t in tabs.iter().filter(|t| t.id != from) {
-                        let _ = t.view.evaluate_script(&format!("window.__chromeState && window.__chromeState({new}, {})", lastfm::status()));
+                        if let Some(v) = &t.view {
+                            let _ = v.evaluate_script(&format!("window.__chromeState && window.__chromeState({new}, {})", lastfm::status()));
+                        }
                     }
                 } else if let Some(url) = body.strip_prefix("open:") {
                     // links meant for the browser
@@ -569,7 +651,7 @@ fn main() -> wry::Result<()> {
                         }
                         ("open-folder", _) => downloads::reveal(&downloads::folder(), false),
                         ("clear", _) => dls.clear(),
-                        ("get", _) => reply(format!("window.__downloads && window.__downloads({})", dls.list())),
+                        ("get", _) => reply(&tabs, format!("window.__downloads && window.__downloads({})", dls.list())),
                         _ => {}
                     }
                 } else if let Some(me) = body.strip_prefix("account:me:") {
@@ -592,7 +674,7 @@ fn main() -> wry::Result<()> {
                     let _ = proxy.send_event(Ev::ShowTab(from));
                 } else if body == "chrome:ready" {
                     // chrome.js after a load: the settings saved since the launch, and the tabs
-                    reply(format!("window.__chromeState && window.__chromeState({}, {})", load_settings(), lastfm::status()));
+                    reply(&tabs, format!("window.__chromeState && window.__chromeState({}, {})", load_settings(), lastfm::status()));
                     send_tabs(&tabs);
                 } else if body == "reload" {
                     // signed in or out in an embedded SoundCloud page: start over with that session
@@ -603,8 +685,9 @@ fn main() -> wry::Result<()> {
                     window.set_maximized(!window.is_maximized());
                 } else if body == "minimize" {
                     window.set_minimized(true);
+                    sync_memory_usage(&tabs, active, pending, false, false);
                 } else if body == "close" {
-                    close(&window, flow);
+                    close(&window, &tabs, active, pending, &mut window_visible, flow);
                 } else if body == "frameless" {
                     // The page sends this once it draws its own window buttons, so the
                     // window is never left without a way to close it. macOS keeps its
@@ -627,7 +710,10 @@ fn main() -> wry::Result<()> {
                 } else if let Some(url) = body.strip_prefix("tab:open:") {
                     let _ = proxy.send_event(Ev::NewTab(url.into(), false));
                 } else if let Some(info) = body.strip_prefix("tab:info:") {
-                    if let (Ok(info), Some(t)) = (serde_json::from_str(info), tabs.iter_mut().find(|t| t.id == from)) {
+                    if let (Ok(info), Some(t)) = (serde_json::from_str::<serde_json::Value>(info), tabs.iter_mut().find(|t| t.id == from)) {
+                        if let Some(path) = info["path"].as_str() {
+                            t.url = if path.is_empty() { HOME.into() } else { format!("{HOME}/{}", path.trim_start_matches('/')) };
+                        }
                         t.info = info;
                         send_tabs(&tabs);
                     }
@@ -636,34 +722,42 @@ fn main() -> wry::Result<()> {
                     let Some(i) = tabs.iter().position(|t| t.id == id) else { return };
                     // the last tab is the window
                     if tabs.len() == 1 {
-                        return close(&window, flow);
+                        return close(&window, &tabs, active, pending, &mut window_visible, flow);
                     }
                     // the next tab (or the one before) comes on before this one
                     // goes, or the empty window flashes in between
                     if id == active {
                         active = tabs[if i + 1 < tabs.len() { i + 1 } else { i - 1 }].id;
-                        activate(&tabs, active, &window);
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
                     }
                     tabs.remove(i); // dropping the webview closes its page
+                    #[cfg(target_os = "macos")]
+                    flush_webkit_memory_cache(&tabs);
                     send_tabs(&tabs);
                 } else if let Some(id) = body.strip_prefix("tab:switch:").and_then(|n| n.parse().ok()) {
                     if tabs.iter().any(|t| t.id == id) {
+                        if let Some(prev) = tabs.iter_mut().find(|t| t.id == active) {
+                            prev.last_active = std::time::Instant::now();
+                        }
                         active = id;
                         pending = None;
-                        activate(&tabs, active, &window);
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
                     }
                 } else if let Some(step) = body.strip_prefix("tab:cycle:").and_then(|n| n.parse::<i64>().ok()) {
                     let n = tabs.len() as i64;
                     if let Some(i) = tabs.iter().position(|t| t.id == active) {
+                        tabs[i].last_active = std::time::Instant::now();
                         active = tabs[(i as i64 + step).rem_euclid(n) as usize].id;
-                        activate(&tabs, active, &window);
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
                     }
                 } else if let Some(n) = body.strip_prefix("tab:index:").and_then(|n| n.parse::<usize>().ok()) {
-                    // 9 is the last tab, as in browsers
                     let i = if n >= 9 { tabs.len() - 1 } else { n.saturating_sub(1) };
-                    if let Some(t) = tabs.get(i) {
-                        active = t.id;
-                        activate(&tabs, active, &window);
+                    if let Some(next_id) = tabs.get(i).map(|t| t.id) {
+                        if let Some(prev) = tabs.iter_mut().find(|t| t.id == active) {
+                            prev.last_active = std::time::Instant::now();
+                        }
+                        active = next_id;
+                        activate(&mut tabs, active, pending, &window, &mut context, &proxy, window_visible && !window.is_minimized(), window_focused);
                     }
                 } else {
                     println!("[page] {body}");
@@ -672,19 +766,170 @@ fn main() -> wry::Result<()> {
                     window.set_title(t.info["title"].as_str().unwrap_or("SoundCloud"));
                 }
             }
-            // Child webviews don't follow the window by themselves; also so the
-            // page can swap its maximize and restore icons.
             Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
                 for t in &tabs {
-                    let _ = t.view.set_bounds(tab_bounds(&window, t.id == active));
-                    let _ = t.view.evaluate_script(&format!("window.__windowState && window.__windowState({{ maximized: {} }})", window.is_maximized()));
+                    if let Some(v) = &t.view {
+                        let _ = v.set_bounds(tab_bounds(&window, t.id == active));
+                        let _ = v.evaluate_script(&format!("window.__windowState && window.__windowState({{ maximized: {} }})", window.is_maximized()));
+                    }
                 }
+                sync_memory_usage(&tabs, active, pending, window_visible && !window.is_minimized(), window_focused);
             }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => close(&window, flow),
+            Event::WindowEvent { event: WindowEvent::Focused(focused), .. } => {
+                window_focused = focused;
+                sync_memory_usage(&tabs, active, pending, window_visible && !window.is_minimized(), window_focused);
+            }
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => close(&window, &tabs, active, pending, &mut window_visible, flow),
             _ => {}
         }
     });
 }
+
+// trim inactive/background webview memory without interrupting audio
+fn sync_memory_usage(tabs: &[Tab], active: u32, pending: Option<u32>, window_on_screen: bool, window_focused: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        use wry::{MemoryUsageLevel, WebViewExtWindows};
+        let _ = pending;
+        let window_active = window_on_screen && window_focused;
+        for t in tabs {
+            if let Some(v) = &t.view {
+                let level = if window_active && t.id == active { MemoryUsageLevel::Normal } else { MemoryUsageLevel::Low };
+                let _ = v.set_memory_usage_level(level);
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        for t in tabs {
+            if let Some(v) = &t.view {
+                let _ = v.set_visible(window_on_screen && (t.id == active || pending == Some(t.id)));
+            }
+        }
+        if !window_on_screen || !window_focused {
+            flush_webkit_memory_cache(tabs);
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let _ = (tabs, active, pending, window_on_screen, window_focused);
+}
+
+#[cfg(target_os = "macos")]
+fn flush_webkit_memory_cache(tabs: &[Tab]) {
+    use block2::RcBlock;
+    use objc2_foundation::{NSDate, NSSet};
+    use objc2_web_kit::WKWebsiteDataTypeMemoryCache;
+    use wry::WebViewExtMacOS;
+    let Some(first) = tabs.iter().find_map(|t| t.view.as_ref()) else { return };
+    unsafe {
+        let store = first.webview().configuration().websiteDataStore();
+        let types = NSSet::setWithObject(WKWebsiteDataTypeMemoryCache);
+        let since = NSDate::distantPast();
+        let done = RcBlock::new(|| {});
+        store.removeDataOfTypes_modifiedSince_completionHandler(&types, &since, &done);
+    }
+}
+
+// fetch client_id/app_id/follow_secret/css in rust so multi-MB bundles skip webview heap
+fn fetch_sc_keys() -> Result<serde_json::Value, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(15))).build().into();
+    let page = agent.get(HOME).call().map_err(|e| e.to_string())?.into_body().read_to_string().map_err(|e| e.to_string())?;
+    let css = extract_quoted(&page, r#"<link rel="stylesheet" href=""#, false, "");
+    for src in extract_quoted(&page, "https://a-v2.sndcdn.com/assets/", true, ".js").into_iter().rev() {
+        let Ok(mut res) = agent.get(&src).call() else { continue };
+        let Ok(js) = res.body_mut().read_to_string() else { continue };
+        if let Some((client_id, app_id, follow_secret)) = parse_sc_keys(&js) {
+            return Ok(serde_json::json!({ "clientId": client_id, "appId": app_id, "followSecret": follow_secret, "css": css }));
+        }
+    }
+    Err("client_id not found in SoundCloud bundle".into())
+}
+
+fn extract_quoted(html: &str, prefix: &str, keep_prefix: bool, suffix: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = html;
+    while let Some(i) = rest.find(prefix) {
+        let start = if keep_prefix { i } else { i + prefix.len() };
+        let Some(end) = rest[start..].find('"') else { break };
+        let s = &rest[start..start + end];
+        if s.ends_with(suffix) {
+            out.push(s.to_string());
+        }
+        rest = &rest[start + end + 1..];
+    }
+    out
+}
+
+fn parse_sc_keys(js: &str) -> Option<(String, Option<String>, Option<String>)> {
+    let needle = r#"client_id:""#;
+    let mut rest = js;
+    let client_id = loop {
+        let i = rest.find(needle)?;
+        let after = &rest[i + needle.len()..];
+        let cand = after.get(..32)?;
+        if after.as_bytes().get(32) == Some(&b'"') && cand.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            break cand.to_string();
+        }
+        rest = after;
+    };
+    let app_id = js.find("client_application_id:").and_then(|i| {
+        let n: String = js[i + 22..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        (!n.is_empty()).then_some(n)
+    });
+    let follow_secret = js.find(r#"__FOLLOWS_SIGNATURE_SECRET__=""#).and_then(|i| {
+        let after = &js[i + 30..];
+        let s = &after[..after.find('"')?];
+        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')).then(|| s.to_string())
+    });
+    Some((client_id, app_id, follow_secret))
+}
+
+#[cfg(target_os = "macos")]
+fn macos_webview_config() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration> {
+    use objc2::{MainThreadMarker, sel};
+    use objc2_foundation::{NSObjectProtocol, NSUUID};
+    use objc2_web_kit::{WKInactiveSchedulingPolicy, WKWebViewConfiguration, WKWebsiteDataStore};
+    let mtm = MainThreadMarker::new().expect("main thread");
+    unsafe {
+        let config = WKWebViewConfiguration::new(mtm);
+        if let Some(uuid) = accounts::store_id(&accounts::current(&data_dir())) {
+            let store = WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(uuid), mtm);
+            config.setWebsiteDataStore(&store);
+        }
+        config.setAllowsAirPlayForMediaPlayback(false);
+        if config.respondsToSelector(sel!(setAllowsInlinePredictions:)) {
+            config.setAllowsInlinePredictions(false);
+        }
+        if config.respondsToSelector(sel!(setSupportsAdaptiveImageGlyph:)) {
+            config.setSupportsAdaptiveImageGlyph(false);
+        }
+        let prefs = config.preferences();
+        prefs.setFraudulentWebsiteWarningEnabled(false);
+        prefs.setShouldPrintBackgrounds(false);
+        if prefs.respondsToSelector(sel!(setElementFullscreenEnabled:)) {
+            prefs.setElementFullscreenEnabled(false);
+        }
+        if prefs.respondsToSelector(sel!(setInactiveSchedulingPolicy:)) {
+            prefs.setInactiveSchedulingPolicy(WKInactiveSchedulingPolicy::Throttle);
+        }
+        config
+    }
+}
+
+// windows WebView2 flags: preserve wry defaults, drop spare renderer/BFCache, bound caches, keep GPU (software triggers bot checks)
+#[cfg(target_os = "windows")]
+const WEBVIEW2_ARGS: &str = concat!(
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,",
+    "BackForwardCache,SpareRendererForSitePerProcess,MediaRouter,Translate,OptimizationHints ",
+    "--autoplay-policy=no-user-gesture-required ",
+    "--js-flags=--optimize-for-size ",
+    "--process-per-site ",
+    "--disk-cache-size=52428800 ",
+    "--media-cache-size=33554432 ",
+    "--disable-background-networking ",
+    "--disable-sync ",
+    "--disable-domain-reliability",
+);
 
 /// The whole window for the shown tab; the same size just left of it for the others.
 fn tab_bounds(window: &tao::window::Window, shown: bool) -> wry::Rect {
@@ -709,13 +954,10 @@ fn build_tab(
     }
     // fixes.js works around WebKit bugs only.
     #[cfg(target_os = "macos")]
-    let builder = WebViewBuilder::new().with_user_agent(safari_ua()).with_initialization_script(include_str!("fixes.js"));
-    // an extra account signs in inside its own data store (macOS 14+)
-    #[cfg(target_os = "macos")]
-    let builder = match accounts::store_id(&accounts::current(&data_dir())) {
-        Some(id) => wry::WebViewBuilderExtDarwin::with_data_store_identifier(builder, id),
-        None => builder,
-    };
+    let builder = wry::WebViewBuilderExtMacos::with_webview_configuration(
+        WebViewBuilder::new().with_user_agent(safari_ua()).with_initialization_script(include_str!("fixes.js")),
+        macos_webview_config(),
+    );
     // Overlay scrollbars like macOS, instead of Windows' classic ones beside
     // every scrolling box (menus, queue, the page).
     // SoundCloud refuses WebView2's Widevine licence requests (403) but serves
@@ -723,9 +965,12 @@ fn build_tab(
     #[cfg(target_os = "windows")]
     let builder = {
         use wry::{ScrollBarStyle, WebViewBuilderExtWindows};
-        WebViewBuilder::new_with_web_context(context).with_scroll_bar_style(ScrollBarStyle::FluentOverlay).with_initialization_script(
-            "(() => { const r = navigator.requestMediaKeySystemAccess?.bind(navigator); if (r) navigator.requestMediaKeySystemAccess = (ks, c) => /widevine/i.test(ks) ? Promise.reject(new DOMException('Unsupported keySystem or supportedConfigurations.', 'NotSupportedError')) : r(ks, c); })();",
-        )
+        WebViewBuilder::new_with_web_context(context)
+            .with_scroll_bar_style(ScrollBarStyle::FluentOverlay)
+            .with_additional_browser_args(WEBVIEW2_ARGS)
+            .with_initialization_script(
+                "(() => { const r = navigator.requestMediaKeySystemAccess?.bind(navigator); if (r) navigator.requestMediaKeySystemAccess = (ks, c) => /widevine/i.test(ks) ? Promise.reject(new DOMException('Unsupported keySystem or supportedConfigurations.', 'NotSupportedError')) : r(ks, c); })();",
+            )
     };
     // WebKitGTK: its own user agent (an X11 Safari-like one); EME is whatever
     // GStreamer decryptors are installed.
@@ -735,7 +980,6 @@ fn build_tab(
     let mut builder = builder
         .with_bounds(tab_bounds(window, false))
         .with_initialization_script_for_main_only(include_str!("clean.js"), false)
-        .with_initialization_script(include_str!("nowplaying.js"))
         // SoundCloud's track page downloads by sending its frame to the file on
         // their CDN and relying on the attachment header. WebKit plays audio it
         // can show instead, so take those navigations and save the file.
@@ -772,15 +1016,22 @@ fn build_tab(
         .with_ipc_handler(move |req| {
             let _ = ipc.send_event(Ev::Ipc(id, req.body().clone()));
         })
-        .with_devtools(true)
+        .with_devtools(cfg!(any(debug_assertions, feature = "devtools")))
         .with_autoplay(true);
     if !custom {
-        // our title bar and settings over soundcloud.com, with the saved settings
-        builder = builder.with_initialization_script_for_main_only(chrome_state(id), true).with_initialization_script_for_main_only(include_str!("chrome.js"), true);
+        // UI=web: poll now-playing from SoundCloud's DOM and overlay our bar/settings
+        builder = builder
+            .with_initialization_script(include_str!("nowplaying.js"))
+            .with_initialization_script_for_main_only(chrome_state(id), true)
+            .with_initialization_script_for_main_only(include_str!("shell.js"), true)
+            .with_initialization_script_for_main_only(include_str!("chrome.js"), true);
     }
+    #[cfg(any(debug_assertions, feature = "devtools"))]
     if trace {
         builder = builder.with_initialization_script(include_str!("trace.js"));
     }
+    #[cfg(not(any(debug_assertions, feature = "devtools")))]
+    let _ = trace;
     #[cfg(target_os = "linux")]
     {
         let _ = window;
@@ -847,12 +1098,13 @@ fn native_emit(proxy: &tao::event_loop::EventLoopProxy<Ev>) -> goplus::Emit {
 /// What chrome.js starts from: its tab, the saved settings and accounts.
 fn chrome_state(id: u32) -> String {
     format!(
-        "window.__tabId = {id}; window.__settings = {}; window.__lastfm = {}; window.__appVersion = '{}'; window.__accounts = {}; window.__oledCss = {};",
+        "window.__tabId = {id}; window.__settings = {}; window.__lastfm = {}; window.__appVersion = '{}'; window.__accounts = {}; window.__oledCss = {}; window.__shellCss = {};",
         load_settings(),
         lastfm::status(),
         env!("CARGO_PKG_VERSION"),
         accounts::load(&data_dir()),
-        serde_json::Value::from(include_str!("../themes/OLED.css"))
+        serde_json::Value::from(include_str!("../themes/OLED.css")),
+        serde_json::Value::from(include_str!("shell.css")),
     )
 }
 
@@ -865,11 +1117,14 @@ fn browser_tab(id: u32, bin: &std::path::Path, proxy: &tao::event_loop::EventLoo
         main_only(include_str!("clean.js")),
         include_str!("nowplaying.js").to_string(),
         // __hostFrame: the browser draws the window's frame and buttons, and there is one tab
-        main_only(&format!("{} window.__hostFrame = true;\n{}", chrome_state(id), include_str!("chrome.js"))),
+        main_only(&format!("{} window.__hostFrame = true;\n{}\n{}", chrome_state(id), include_str!("shell.js"), include_str!("chrome.js"))),
     ];
+    #[cfg(any(debug_assertions, feature = "devtools"))]
     if trace {
         scripts.push(main_only(include_str!("trace.js")));
     }
+    #[cfg(not(any(debug_assertions, feature = "devtools")))]
+    let _ = trace;
     let profile = data_dir().join(match accounts::current(&data_dir()).as_str() {
         "default" => "browser".to_string(),
         id => format!("browser-{id}"),
@@ -963,8 +1218,8 @@ fn open_url(url: &str) -> Result<(), String> {
     if r.0 as usize > 32 { Ok(()) } else { Err(format!("Could not open the browser (ShellExecute {})", r.0 as usize)) }
 }
 
-// custom.html with SoundCloud's cached styles, the settings and hls.js filled in.
-fn custom_html(settings: &serde_json::Value) -> String {
+// custom.html with cached styles, shared shell, settings, hls.js
+fn custom_html(settings: &serde_json::Value, initial_url: &str) -> String {
     // SoundCloud's own component CSS, cached by save_styles(), and the build of
     // their site it came from (so the page knows when to collect it again).
     let cached: serde_json::Value = std::fs::read_to_string(styles_path())
@@ -980,13 +1235,17 @@ fn custom_html(settings: &serde_json::Value) -> String {
     // as chrome.js gets them (chrome_state): accounts, version, the OLED theme
     let accounts = accounts::load(&data_dir()).to_string().replace("</script", "<\\/script");
     let oled = serde_json::Value::from(include_str!("../themes/OLED.css")).to_string().replace("</script", "<\\/script");
+    let init_path = initial_url.strip_prefix("https://soundcloud.com/").unwrap_or("").trim_start_matches('/');
+    let init_path = serde_json::to_string(init_path).unwrap().replace("</script", "<\\/script");
     let app_version = env!("CARGO_PKG_VERSION");
     include_str!("custom.html")
         .replacen("/*SC_STYLES*/", &css, 1)
+        .replacen("/*SHELL_CSS*/", include_str!("shell.css"), 1)
         .replacen(
             "<script>/*HLS_JS*/</script>",
             &format!(
-                "<script>window.__scStylesVersion = {version}; window.__scIcons = {icons}; window.__settings = {settings}; window.__lastfm = {lastfm}; window.__cleanJs = {clean}; window.__accounts = {accounts}; window.__appVersion = '{app_version}'; window.__oledCss = {oled};</script><script>{}</script>",
+                "<script>window.__scStylesVersion = {version}; window.__scIcons = {icons}; window.__settings = {settings}; window.__lastfm = {lastfm}; window.__cleanJs = {clean}; window.__accounts = {accounts}; window.__appVersion = '{app_version}'; window.__oledCss = {oled}; window.__initialPath = {init_path};</script><script>{}</script><script>{}</script>",
+                include_str!("shell.js"),
                 include_str!("../vendor/hls.min.js")
             ),
             1,
@@ -996,10 +1255,10 @@ fn custom_html(settings: &serde_json::Value) -> String {
 // Our page, served as https://soundcloud.com/ so SoundCloud's API, license
 // server and session cookie accept it (wry's load_html gives it no origin).
 #[cfg(target_os = "macos")]
-fn load_custom(webview: &wry::WebView, settings: &serde_json::Value) {
+fn load_custom(webview: &wry::WebView, settings: &serde_json::Value, initial_url: &str) {
     use objc2_foundation::{NSString, NSURL};
     use wry::WebViewExtMacOS;
-    let html = custom_html(settings);
+    let html = custom_html(settings, initial_url);
     let base = NSURL::URLWithString(&NSString::from_str("https://soundcloud.com/"));
     unsafe { webview.webview().loadHTMLString_baseURL(&NSString::from_str(&html), base.as_deref()) };
 }
@@ -1007,14 +1266,14 @@ fn load_custom(webview: &wry::WebView, settings: &serde_json::Value) {
 // As on macOS: our page under soundcloud.com's origin. WebKitGTK only; a
 // browser's window would need the page served to it (as Windows does).
 #[cfg(target_os = "linux")]
-fn load_custom(webview: &View, settings: &serde_json::Value) {
+fn load_custom(webview: &View, settings: &serde_json::Value, initial_url: &str) {
     use webkit2gtk::WebViewExt;
     use wry::WebViewExtUnix;
     match webview {
-        View::Wry(v) => v.webview().load_html(&custom_html(settings), Some("https://soundcloud.com/")),
+        View::Wry(v) => v.webview().load_html(&custom_html(settings, initial_url), Some("https://soundcloud.com/")),
         View::Browser(page) => {
             eprintln!("custom ui: not available in a browser's window, loading soundcloud.com");
-            page.load(HOME);
+            page.load(initial_url);
         }
     }
 }
@@ -1024,7 +1283,7 @@ fn load_custom(webview: &View, settings: &serde_json::Value) {
 // and navigate there. SoundCloud's service worker (scope /) would answer that
 // navigation itself, so this webview bypasses service workers first.
 #[cfg(target_os = "windows")]
-fn load_custom(webview: &wry::WebView, settings: &serde_json::Value) {
+fn load_custom(webview: &wry::WebView, settings: &serde_json::Value, initial_url: &str) {
     use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, WebResourceRequestedEventHandler, take_pwstr};
     use windows::Win32::UI::Shell::SHCreateMemStream;
     use windows::core::{HSTRING, PWSTR};
@@ -1035,7 +1294,7 @@ fn load_custom(webview: &wry::WebView, settings: &serde_json::Value) {
     thread_local! {
         static HTML: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
     }
-    let first = HTML.with(|h| h.replace(Some(custom_html(settings).into_bytes())).is_none());
+    let first = HTML.with(|h| h.replace(Some(custom_html(settings, initial_url).into_bytes())).is_none());
     let (wv, env) = (webview.webview(), webview.environment());
     let result = (|| -> windows::core::Result<()> {
         if first {
@@ -1234,6 +1493,18 @@ mod tests {
         assert_eq!(safe_file_name("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(safe_file_name("a/b:c.mp3"), "a_b_c.mp3");
         assert_eq!(safe_file_name(".."), "download");
+    }
+
+    #[test]
+    fn sc_key_parsing() {
+        let html = r#"<link rel="stylesheet" href="https://a-v2.sndcdn.com/assets/app.css"><script src="https://a-v2.sndcdn.com/assets/0-abc.js"></script><script src="https://a-v2.sndcdn.com/assets/1-def.js"></script>"#;
+        assert_eq!(extract_quoted(html, r#"<link rel="stylesheet" href=""#, false, ""), vec!["https://a-v2.sndcdn.com/assets/app.css"]);
+        assert_eq!(extract_quoted(html, "https://a-v2.sndcdn.com/assets/", true, ".js"), vec!["https://a-v2.sndcdn.com/assets/0-abc.js", "https://a-v2.sndcdn.com/assets/1-def.js"]);
+        let js = r#"foo({client_id:"short",client_id:"a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6",client_application_id:12345});__FOLLOWS_SIGNATURE_SECRET__="sec99";"#;
+        let (cid, app, sec) = parse_sc_keys(js).unwrap();
+        assert_eq!(cid, "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6");
+        assert_eq!(app.as_deref(), Some("12345"));
+        assert_eq!(sec.as_deref(), Some("sec99"));
     }
 }
 

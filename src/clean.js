@@ -18,6 +18,7 @@
     .artistConnectContainer .tileGallery__sliderPeekForward, .artistConnectContainer .tileGallery__sliderPeekBackward,
     .MuiBox-root:has(a[href*="getstarted/fan-support"]),
     .quotaMeterWrapper, .banner:has(.firstFansPromotionBanner__link), .sidebarModule:has(iframe[src*="/n/embeds/credit-tracker"]) { display: none !important; }
+    .soundList__item, .trackList__item, .commentsList__item { content-visibility: auto; contain-intrinsic-size: auto 180px; }
   `;
   const style = document.createElement('style');
   style.textContent = css;

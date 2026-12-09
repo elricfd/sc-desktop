@@ -21,4 +21,12 @@
     pending.set(this, +v);
     ct.set.call(this, v);
   } });
+
+  // disable service worker to avoid extra JSC context in WebContent
+  if (navigator.serviceWorker) {
+    try {
+      navigator.serviceWorker.getRegistrations?.().then(rs => rs.forEach(r => r.unregister().catch(() => {}))).catch(() => {});
+      navigator.serviceWorker.register = () => Promise.reject(new DOMException('Service workers disabled', 'SecurityError'));
+    } catch {}
+  }
 })();

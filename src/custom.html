@@ -147,70 +147,9 @@
   /* the playing row of a playlist, as SoundCloud colours it */
   .trackItem.active .trackItem__trackTitle, .trackItem.active .trackItem__number { color: #f50 !important; }
   .pocGoPlus { display: inline-block; padding: 1px 5px; border-radius: 3px; background: linear-gradient(90deg, #ff4d73, #d81b60); color: #fff; font: 700 11px/16px sans-serif; vertical-align: middle; }
-  /* The page's scrollbar would run behind our bar and the player: ours runs between them (as chrome.js). */
-  html { scrollbar-width: none; }
-  html::-webkit-scrollbar { display: none; }
-  .pocScroll { display: none; position: fixed; right: 2px; z-index: 2147482999; width: 8px; border-radius: 4px; background: rgba(255, 255, 255, .3); opacity: 0; transition: opacity .3s; }
-  body.theme-light .pocScroll { background: rgba(0, 0, 0, .3); }
-  .pocScroll.on, .pocScroll:hover, .pocScroll.drag { opacity: 1; transition: none; }
+  /*SHELL_CSS*/
   .pocTitlebar .window-controls button:focus { outline: none; }
-  /* downloads: as chrome.js draws them */
-  .pocTitlebar .pocDlBtn { position: relative; }
-  .pocTitlebar .pocDlBtn[hidden] { display: none; }
-  .pocDlBadge { position: absolute; top: 0; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #f50; color: #fff; font: 600 9px/13px -apple-system, sans-serif; text-align: center; }
-  .pocDownloads { --dl-bg: #1a1a1a; --dl-line: rgba(255, 255, 255, .1); --dl-hover: rgba(255, 255, 255, .08); position: fixed; top: 36px; right: 8px; z-index: 2147483001; width: min(400px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 48px)); display: flex; flex-direction: column; border: 1px solid var(--dl-line); border-radius: 10px; background: var(--dl-bg); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); font: 13px/1.35 Söhne, system-ui, -apple-system, 'Segoe UI', sans-serif; }
-  html.poc-oled .pocDownloads { --dl-bg: #000; }
-  body.theme-light .pocDownloads { --dl-bg: #fff; --dl-line: rgba(0, 0, 0, .12); --dl-hover: rgba(0, 0, 0, .05); color: #222; box-shadow: 0 10px 30px rgba(0, 0, 0, .15); }
-  .pocDownloads[hidden] { display: none; }
-  .pocDownloads header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--dl-line); font-size: 14px; }
-  .pocDownloads button { margin-left: 4px; padding: 3px 8px; border: 1px solid var(--dl-line); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-  .pocDownloads button:hover { background: var(--dl-hover); }
-  .pocDlList { overflow-y: auto; }
-  .pocDlEmpty { padding: 14px; opacity: .6; font-size: 12px; }
-  .pocDlList:not(:empty) + .pocDlEmpty { display: none; }
-  .pocDlRow { padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--dl-line); }
-  .pocDlHead { display: flex; align-items: center; gap: 6px; }
-  .pocDlHead .pocDlArrow { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 0 0 -6px; padding: 0; border: 0; }
-  .pocDlArrow svg { transition: transform .15s; }
-  .pocDlArrow.open svg { transform: rotate(90deg); }
-  .pocDlTitle { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
-  .pocDlDetail { margin-top: 3px; font-size: 12px; opacity: .65; }
-  .pocDlRow progress, .pocDlTrack progress { width: 100%; height: 4px; margin-top: 6px; -webkit-appearance: none; appearance: none; border: 0; border-radius: 2px; background: var(--dl-line); overflow: hidden; }
-  .pocDlRow progress::-webkit-progress-bar { background: var(--dl-line); }
-  .pocDlRow progress::-webkit-progress-value { background: #f50; }
-  .pocDlRow.error .pocDlDetail { color: #ff6b6b; opacity: 1; }
-  .pocDlLow { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; background: rgba(255, 85, 0, .18); color: #ff7a33; font-size: 11px; font-weight: 600; }
-  .pocDlTracks { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--dl-line); }
-  .pocDlTrack { display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; column-gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--dl-line); font-size: 12px; }
-  .pocDlTrack:last-child { border-bottom: 0; }
-  .pocDlTrack .n { opacity: .5; text-align: right; }
-  .pocDlTrack .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .pocDlTrack .s { opacity: .65; white-space: nowrap; }
-  .pocDlTrack.skipped .s, .pocDlTrack.failed .s { color: #ff6b6b; opacity: .9; }
-  .pocDlTrack.waiting { opacity: .55; }
-  .pocDlTrack progress { grid-column: 2 / 5; margin-top: 3px; }
-  .pocDlTrack .show { margin: 0 0 0 2px; padding: 1px 6px; font-size: 11px; }
   #me { margin-left: 8px; }
-  .pocAccountRow { display: flex !important; align-items: center; gap: 8px; }
-  .pocSettings .pocAccountsList { margin: 0; padding: 0; list-style: none; }
-  .pocSettings .pocAccountsItem { min-height: 36px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; color: inherit; text-decoration: none; cursor: pointer; }
-  .pocSettings .pocAccountsItem:hover { background: var(--bg-hover); }
-  .pocAccountAvatar { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: rgba(128, 128, 128, .3); }
-  .pocAccountPlus { display: flex; align-items: center; justify-content: center; background: none !important; font-size: 18px; line-height: 1; }
-  .pocAccountName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pocAccountCheck { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; opacity: .7; }
-  .pocAccountRemove { flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font-size: 15px; line-height: 1; opacity: .5; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-  .pocAccountRemove:hover { opacity: 1; background: rgba(128, 128, 128, .2); }
-  .pocAccountRemove.confirm { width: auto; padding: 0 6px; font-size: 12px; opacity: 1; color: #f50; }
-  .pocSuggestHead { padding: 10px 12px 4px; font-weight: 600; line-height: 1.2; opacity: .65; }
-  .pocSuggestRow { display: flex; align-items: center; gap: 10px; padding: 5px 12px; }
-  .pocSuggestRow:hover, .pocSuggestRow.active { background: var(--hover-bg); }
-  .pocSuggestRow img { flex: none; width: 32px; height: 32px; border-radius: 3px; object-fit: cover; background: var(--hover-bg); }
-  .pocSuggestRow img.round { border-radius: 50%; }
-  .pocSuggestIcon { flex: none; width: 32px; height: 16px; background: currentColor; opacity: .5; -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" stroke="black" stroke-width="1.5" fill="none"/><path d="M10.5 10.5 14 14" stroke="black" stroke-width="1.5" stroke-linecap="round"/></svg>') center / 16px no-repeat; }
-  .pocSuggestText { display: flex; flex-direction: column; min-width: 0; }
-  .pocSuggestTitle, .pocSuggestSub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .pocSuggestSub { font-size: 12px; opacity: .6; }
   /* The tab doubles as the URL bar (Electron header.js editUrl). */
   .pocTitlebar .tab { cursor: text; }
   .pocTitlebar .tab-url { display: none; flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
@@ -230,57 +169,10 @@
   .pocTitlebar .window-controls button:hover { background: var(--hover-bg); }
   .pocTitlebar .window-controls .close:hover { background: #e81123; color: #fff; }
   body.platform-win:not(.maximized) .pocEdge { display: block; position: fixed; z-index: 10002; }
-  .pocEdge[data-edge=n], .pocEdge[data-edge=s] { left: 6px; right: 6px; height: 4px; cursor: ns-resize; }
-  .pocEdge[data-edge=e], .pocEdge[data-edge=w] { top: 6px; bottom: 6px; width: 4px; cursor: ew-resize; }
-  .pocEdge[data-edge=n] { top: 0; } .pocEdge[data-edge=s] { bottom: 0; } .pocEdge[data-edge=e] { right: 0; } .pocEdge[data-edge=w] { left: 0; }
-  .pocEdge[data-edge$=e][data-edge^=n], .pocEdge[data-edge$=w][data-edge^=n], .pocEdge[data-edge$=e][data-edge^=s], .pocEdge[data-edge$=w][data-edge^=s] { width: 6px; height: 6px; }
-  .pocEdge[data-edge=nw] { top: 0; left: 0; cursor: nwse-resize; } .pocEdge[data-edge=se] { bottom: 0; right: 0; cursor: nwse-resize; }
-  .pocEdge[data-edge=ne] { top: 0; right: 0; cursor: nesw-resize; } .pocEdge[data-edge=sw] { bottom: 0; left: 0; cursor: nesw-resize; }
   .header.fixed { top: 32px !important; }
   /* SoundCloud pins the search heading under its own header; ours sits lower. */
   .l-search .l-fixed-top { position: static !important; }
   #app > .l-container.l-content { padding-top: 80px; }
-
-  /* ---- Settings: the Electron app's panel (src/settings/settingsPanel.css),
-     scoped so its generic selectors don't touch SoundCloud's page. ---- */
-  .pocSettings { --bg-primary: #1a1a1a; --bg-secondary: #262626; --bg-hover: rgba(255, 255, 255, .08); --text-primary: #fff; --text-secondary: rgba(255, 255, 255, .6); --accent: #ff5500; --border: rgba(255, 255, 255, .1); --track: rgba(255, 255, 255, .2);
-    position: fixed; top: 32px; right: 0; bottom: 0; z-index: 10001; width: 420px; display: flex; flex-direction: column; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text-primary); background: var(--bg-primary); border-left: 1px solid var(--border); user-select: none; -webkit-font-smoothing: antialiased;
-    opacity: 0; transform: translateX(16px); pointer-events: none; transition: opacity .15s ease-out, transform .15s ease-out; }
-  body.theme-light .pocSettings { --bg-primary: #fff; --bg-secondary: #f3f3f3; --bg-hover: rgba(0, 0, 0, .06); --text-primary: #222; --text-secondary: rgba(0, 0, 0, .6); --border: rgba(0, 0, 0, .12); --track: rgba(0, 0, 0, .2); }
-  .pocSettings.visible { opacity: 1; transform: none; pointer-events: auto; }
-  .pocSettings * { box-sizing: border-box; margin: 0; padding: 0; }
-  .pocSettings .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 6px 20px; }
-  .pocSettings h1 { font-size: 18px; font-weight: 600; }
-  .pocSettings .close-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-  .pocSettings .close-btn:hover { background: var(--bg-hover); }
-  .pocSettings nav { display: flex; gap: 18px; padding: 8px 20px 0; border-bottom: 1px solid var(--border); }
-  .pocSettings nav button { padding: 6px 0 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
-  .pocSettings nav button.active { color: var(--text-primary); border-bottom-color: var(--accent); }
-  .pocSettings main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
-  .pocSettings section[hidden] { display: none; }
-  .pocSettings h2 { padding: 14px 0 6px; color: var(--text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .pocSettings .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 36px; padding: 6px 0; }
-  .pocSettings .row > span:first-child { flex: 1 1 10em; }
-  .pocSettings label.row { cursor: pointer; }
-  .pocSettings .hint { padding: 2px 0 6px; color: var(--text-secondary); font-size: 12px; }
-  .pocSettings .toggle { position: relative; flex: none; width: 36px; height: 20px; }
-  .pocSettings .toggle input { position: absolute; inset: 0; opacity: 0; }
-  .pocSettings .slider { position: absolute; inset: 0; border-radius: 10px; background: var(--track); cursor: pointer; transition: background .15s; }
-  .pocSettings .slider::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
-  .pocSettings input:checked + .slider { background: var(--accent); }
-  .pocSettings input:checked + .slider::before { transform: translateX(16px); }
-  .pocSettings .field { display: block; padding: 6px 0; }
-  .pocSettings .field > span { display: block; margin-bottom: 6px; }
-  .pocSettings .textInput { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: inherit; font: inherit; user-select: text; }
-  .pocSettings .textInput:focus { outline: none; border-color: var(--accent); }
-  .pocSettings .buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 6px; }
-  .pocSettings .btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-  .pocSettings .btn:hover { background: var(--bg-hover); }
-  .pocSettings .btn.primary { width: 100%; border-color: transparent; background: var(--accent); color: #fff; font-weight: 600; }
-  .pocSettings .btn.danger { color: #ff5500; }
-  .pocSettings .link { color: #5bb7ff; text-decoration: none; cursor: pointer; }
-  .pocSettings [hidden] { display: none !important; }
-  .pocSettings select { min-width: 140px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: inherit; font: inherit; }
 </style>
 </head>
 <body class="theme-dark">
@@ -332,6 +224,8 @@
       <label class="field"><span>Folder</span><input class="textInput" data-setting="downloadFolder" placeholder="Your Downloads folder" spellcheck="false"></label>
       <div class="buttons"><button class="btn" id="dlOpenFolder">Open folder</button></div>
       <label class="row"><span>Download buttons</span><span class="toggle"><input type="checkbox" data-setting="downloadButton"><span class="slider"></span></span></label>
+      <label class="row"><span>Downloads in window bar</span><span class="toggle"><input type="checkbox" data-setting="downloadBarButton"><span class="slider"></span></span></label>
+      <p class="hint">The list still opens when a download starts.</p>
       <label class="row"><span>Download with my account</span><span class="toggle"><input type="checkbox" data-setting="downloadUseAccount"><span class="slider"></span></span></label>
       <p class="hint">Needed for full Go+ downloads.</p>
       <label class="field"><span>File name</span><input class="textInput" data-setting="downloadTemplate" placeholder="%(uploader)s - %(title)s.%(ext)s" spellcheck="false"></label>
@@ -626,23 +520,31 @@
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.insertBefore(l, $('sc-styles'));
     }
   };
+  let keysWait = null;
+  window.__scKeys = res => {
+    const w = keysWait;
+    keysWait = null;
+    if (!w) return;
+    if (res?.error) return w.reject(new Error(res.error));
+    w.resolve(res);
+  };
+  async function renewSession() {
+    await fetch('/', { credentials: 'include' }).catch(() => {});
+  }
   async function refreshFromSite() {
-    const page = await (await fetch('/', { credentials: 'include' })).text();
-    const assets = { css: [...page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]) };
-    store.set('assets', assets);
-    applyAssets(assets);
-    for (const src of [...page.matchAll(/https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js/g)].map(m => m[0]).reverse()) {
-      const js = await (await fetch(src)).text();
-      const id = js.match(/client_id:"(\w{32})"/);
-      if (id) {
-        clientId = id[1]; appId = js.match(/client_application_id:(\d+)/)?.[1] || appId;
-        store.set('clientId', clientId); store.set('appId', appId);
-        const fs = js.match(/__FOLLOWS_SIGNATURE_SECRET__="(\w+)"/);
-        if (fs) store.set('followSecret', followSecret = fs[1]);
-        return;
-      }
+    const res = await new Promise((resolve, reject) => {
+      keysWait = { resolve, reject };
+      window.ipc.postMessage('sc:refresh-keys');
+      setTimeout(() => { if (keysWait) { keysWait = null; reject(new Error('sc:refresh-keys timed out')); } }, 20000);
+    });
+    if (res.css?.length) {
+      const assets = { css: res.css };
+      store.set('assets', assets);
+      applyAssets(assets);
     }
-    throw new Error('client_id not found in SoundCloud bundle');
+    if (res.clientId) store.set('clientId', clientId = res.clientId);
+    if (res.appId) store.set('appId', appId = res.appId);
+    if (res.followSecret) store.set('followSecret', followSecret = res.followSecret);
   }
 
   // SoundCloud injects most component CSS and all its icons from JS. When our
@@ -776,9 +678,15 @@
     if (body && !form) headers['Content-Type'] = 'application/json';
     // Writes carry the .soundcloud.com cookies: the datadome one is what solving its captcha earns.
     const r = await fetch(u, { method, headers, body: form ? body : body && JSON.stringify(body), credentials: method === 'GET' ? 'same-origin' : 'include' });
-    // SoundCloud's oauth_token lasts a day; loading their home page (in
-    // refreshFromSite) renews the cookie, so read it only after that.
-    if (r.status === 401 && retry) { await refreshFromSite(); token = readToken(); return api(path, params, false, method, body); }
+    // oauth_token expires daily; renew cookie first to skip bundle fetch unless client_id rejected
+    if (r.status === 401 && retry) {
+      await renewSession();
+      const nextTok = readToken();
+      if (nextTok && nextTok !== token) token = nextTok;
+      else await refreshFromSite().catch(() => {});
+      token = readToken();
+      return api(path, params, false, method, body);
+    }
     if (!r.ok) {
       const text = await r.text().catch(() => '');
       // SoundCloud's bot check wants a captcha: DataDome's script shows it; ask again once you've solved it.
@@ -1532,15 +1440,47 @@
     img.src = url.replace('t500x500', 't50x50');
   }
   async function viewTrack(path, token) {
-    const t = await api('/resolve', { url: 'https://soundcloud.com/' + path });
+    const p = path.split('?')[0];
+    const t = await api('/resolve', { url: 'https://soundcloud.com/' + p });
     if (token !== viewToken) return;
     if (t.kind !== 'track') throw new Error('Not a track: ' + path);
-    const related = await api(`/tracks/${t.id}/related`, { limit: 20 }).catch(() => ({ collection: [] }));
+    const [related, comments] = await Promise.all([
+      api(`/tracks/${t.id}/related`, { limit: 20 }).catch(() => ({ collection: [] })),
+      api(`/tracks/${t.id}/comments`, { limit: 20, linked_partitioning: 1 }).catch(() => ({ collection: [] })),
+    ]);
     if (token !== viewToken) return;
-    $('content').innerHTML = `<div class="l-fluid-fixed sc-px-2x sc-pt-2x"><ul class="soundList sc-list-nostyle" id="plist"></ul><h2 class="sc-text-h3 sc-text-primary sc-mt-4x sc-mb-2x">Related tracks</h2><ul class="soundList sc-list-nostyle" id="rlist"></ul></div>`;
+    const tags = [t.genre, ...(t.tag_list || '').match(/"[^"]+"|\S+/g) || []].map(s => s?.replace(/^"|"$/g, '')).filter(Boolean).slice(0, 10);
+    const desc = (t.description || '').trim();
+    const commentRows = (comments.collection || []).map(c => {
+      const u = c.user || {};
+      const ts = c.timestamp != null ? `<button type="button" class="sc-button-nostyle sc-text-secondary sc-text-captions" data-seek-ms="${Math.max(0, c.timestamp)}" style="cursor:pointer;margin-left:6px">at ${fmt(c.timestamp)}</button>` : '';
+      return `<li class="commentsList__item sc-py-1x sc-border-light-bottom" style="display:flex;gap:10px;align-items:flex-start">
+        <span class="sc-artwork" style="flex:none;width:32px;height:32px;border-radius:50%;background-image:url(${esc(u.avatar_url || '')});background-size:cover"></span>
+        <div style="flex:1;min-width:0">
+          <div class="sc-text-captions sc-text-secondary">${u.permalink ? link(u.permalink, 'sc-link-primary', esc(u.username || '')) : esc(u.username || '')}${ts}<span style="float:right">${c.created_at ? ago(c.created_at) : ''}</span></div>
+          <div class="sc-text-body sc-text-primary sc-mt-0.5x" style="white-space:pre-wrap;word-break:break-word">${esc(c.body || '')}</div>
+        </div></li>`;
+    }).join('');
+    $('content').innerHTML = `<div class="l-fluid-fixed sc-px-2x sc-pt-2x">
+      <ul class="soundList sc-list-nostyle" id="plist"></ul>
+      ${desc || tags.length ? `<div class="sc-mt-2x sc-mb-3x sc-p-2x sc-border-light-bottom">
+        ${desc ? `<p class="sc-text-body sc-text-primary" style="white-space:pre-wrap;word-break:break-word;margin:0 0 8px">${esc(desc)}</p>` : ''}
+        ${tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${tags.map(g => `<span class="sc-tag sc-tag-small"># ${esc(g)}</span>`).join('')}</div>` : ''}
+      </div>` : ''}
+      ${commentRows ? `<h2 class="sc-text-h3 sc-text-primary sc-mt-3x sc-mb-1x">Comments (${t.comment_count ?? comments.collection.length})</h2><ul class="commentsList sc-list-nostyle sc-mb-3x" id="clist">${commentRows}</ul>` : ''}
+      <h2 class="sc-text-h3 sc-text-primary sc-mt-3x sc-mb-2x">Related tracks</h2>
+      <ul class="soundList sc-list-nostyle" id="rlist"></ul>
+    </div>`;
     const pairs = addTracks([t, ...related.collection]);
     $('plist').append(soundItem(...pairs[0]));
     $('rlist').append(...pairs.slice(1).map(([x, i]) => soundItem(x, i)));
+    $('clist')?.addEventListener('click', e => {
+      const b = e.target.closest('[data-seek-ms]');
+      if (!b || !t.duration) return;
+      const frac = Math.min(1, Math.max(0, Number(b.dataset.seekMs) / t.duration));
+      if (current()?.id === t.id) seekTo(frac);
+      else play(pairs[0][1], frac);
+    });
     markPlaying();
     return { title: t.title };
   }
@@ -1760,116 +1700,7 @@
     return { title: EMBED_TITLES[top] || 'SoundCloud', nav: '' };
   }
 
-  // ---- Track pages: SoundCloud's own current track page (their Next.js app
-  // under /n/), framed with the URL soundcloud.com's shell gives its
-  // iframe.webiIframe and driven over the shell's postMessage protocol, so the
-  // page's play button, waveform and links run our player and our router.
-  let webiFrame = null, webiReady = false, webiBusy = null;
-  const toWebi = m => { if (webiReady && webiFrame?.isConnected) webiFrame.contentWindow.postMessage(m, location.origin); };
-  const urnId = urn => Number(String(urn).split(':').pop());
   const themeName = () => document.body.classList.contains('theme-light') ? 'light' : 'dark';
-  // What the shell's playback sync sends: the current track, then its state.
-  function webiTrack() {
-    const t = current();
-    toWebi({ kind: 'set-current-track', source: null, track: t ? { urn: t.urn || 'soundcloud:tracks:' + t.id, fullDuration: t.full_duration ?? t.duration ?? 0, permalinkUrl: t.permalink_url || '', title: t.title || '', artworkUrl: t.artwork_url || null, user: { username: t.user?.username || '', permalinkUrl: t.user?.permalink_url || '' } } : null });
-  }
-  function webiState() {
-    const going = !audio.paused && !audio.ended, ready = audio.readyState >= 3 && !audio.seeking;
-    // Their page runs the clock itself from playbackPosition + lastUpdate while isActuallyPlaying.
-    toWebi({ kind: 'sync-playback-state', playbackState: { isPlayable: true, isLoading: going && !ready, isPlaying: going, isActuallyPlaying: going && ready, playbackPosition: (seekPending ?? audio.currentTime) * 1000, isMuted: audio.muted, volume: audio.volume, lastUpdate: Date.now() } });
-  }
-  for (const ev of ['play', 'pause', 'playing', 'waiting', 'seeking', 'seeked', 'ended', 'timeupdate', 'volumechange']) audio.addEventListener(ev, webiState);
-  async function webiPlay(m) {
-    const id = urnId(m.trackUrn);
-    if (current()?.id === id) return audio.play();
-    let i = queue.findIndex(t => t.id === id);
-    if (i < 0) {
-      const [t] = await api('/tracks', { ids: id, ...(m.secret_token && { secret_token: m.secret_token }) });
-      if (!t) return status('Couldn’t load that track');
-      i = addTracks([t], true)[0][1];
-    }
-    return play(i);
-  }
-  // A playlist or album from their page: its tracks, starting at the one clicked.
-  async function webiPlaySource(m) {
-    const urn = m.source?.urn || '', sys = urn.includes('system-playlists');
-    const p = await api(sys ? `/system-playlists/${urn}` : `/playlists/${urnId(urn)}`);
-    const tracks = await fullTracks(p.tracks || []);
-    const start = m.startTrack ? urnId(m.startTrack.trackUrn) : null;
-    return playList(tracks, null, Math.max(0, tracks.findIndex(t => t.id === start)));
-  }
-  const KEYCODES = { 32: ' ', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
-  window.addEventListener('message', e => {
-    if (!webiFrame || e.source !== webiFrame.contentWindow || e.origin !== location.origin) return;
-    const m = e.data || {};
-    switch (m.kind) {
-      case 'ready': webiReady = true; webiTrack(); webiState(); break;
-      case 'play': audio.play(); break;
-      case 'pause': audio.pause(); break;
-      // A click on the waveform of a track that isn't playing yet sends
-      // play-track-urn, then seek: seek once that track has loaded.
-      case 'seek': {
-        const seek = () => audio.duration && seekTo(m.time / 1000 / audio.duration);
-        if (webiBusy) webiBusy.then(() => audio.readyState ? seek() : audio.addEventListener('loadedmetadata', seek, { once: true })); else seek();
-        break;
-      }
-      case 'play-track-urn': { const p = webiBusy = webiPlay(m).catch(err => status('Error: ' + err.message)).finally(() => { if (webiBusy === p) webiBusy = null; }); break; }
-      case 'play-source': webiPlaySource(m).catch(err => status('Error: ' + err.message)); break;
-      case 'adjust-volume': setVolume(m.volume); break;
-      case 'set-muted': audio.muted = !!m.muted; break;
-      case 'add-to-next-up': api('/tracks', { ids: urnId(m.trackUrn) }).then(addNext); break;
-      case 'open-add-to-playlist': api('/tracks', { ids: urnId(m.trackUrns[0]) }).then(([t]) => t && openAddToPlaylist(t)); break;
-      case 'open-share-modal': if (m.resourceType === 'sound') api('/tracks', { ids: urnId(m.resourceUrn) }).then(([t]) => t && copyLink(t.permalink_url)).then(() => status('Link copied')); break;
-      case 'send-new-message': go('messages/' + urnId(m.recipientUrn)); break;
-      // Their page already made the request; keep our own buttons in step.
-      case 'modify-relationship': {
-        const set = { 'sound-likes': likedIds, 'sound-reposts': repostedIds, followings: followingIds }[m.relationship];
-        if (set) { m.value ? set.add(urnId(m.targetUrn)) : set.delete(urnId(m.targetUrn)); paintSocial(); }
-        break;
-      }
-      // Keys pressed in their page are ours (space, arrows, digits, letters).
-      case 'forward-keydown': document.dispatchEvent(new KeyboardEvent('keydown', { key: KEYCODES[m.keyCode] || String.fromCharCode(m.keyCode).toLowerCase(), shiftKey: !!m.shiftKey, cancelable: true })); break;
-      case 'navigate': {
-        const u = new URL(m.href, location.origin);
-        if (m.openInNewTab || u.origin !== location.origin) return window.ipc?.postMessage('open:' + u.href);
-        const path = decodeURIComponent(u.pathname.slice(1)) + u.search;
-        if (path === pathNow()) return;
-        if (m.replace) { navStack[navIndex] = path; route(); } else go(path);
-      }
-    }
-  });
-  // Below 768 px SoundCloud's track page switches to its phone layout, which
-  // drops the waveform. In a narrower window draw it 768 px wide, scaled to fit.
-  const WEBI_MIN = 768;
-  function fitWebi() {
-    const f = webiFrame;
-    if (!f?.isConnected) return;
-    const k = Math.min(1, innerWidth / WEBI_MIN);
-    Object.assign(f.style, k < 1
-      ? { width: WEBI_MIN + 'px', height: `calc((100vh - 80px - var(--poc-player, 48px)) / ${k})`, transform: `scale(${k})`, transformOrigin: '0 0' }
-      : { width: '', height: '', transform: '', transformOrigin: '' });
-  }
-  addEventListener('resize', fitWebi);
-  async function viewTrackPage(path, token) {
-    const p = path.split('?')[0];
-    webiReady = false;
-    $('content').innerHTML = `<iframe class="pocEmbed" title="SoundCloud" allow="clipboard-write" src="/n/${esc(p)}?crossfade=true&v2_layout=true&embedded=crossfade&webi_embed_id=${crypto.randomUUID()}&theme=${themeName()}"></iframe>`;
-    $('content').style.setProperty('--poc-player', $('playControls').offsetHeight + 'px');
-    const f = webiFrame = $('content').firstElementChild;
-    f.addEventListener('load', () => { try { prepFrame(f.contentWindow); } catch {} });
-    fitWebi();
-    // The queue, as on SoundCloud: this track, then its related tracks.
-    const t = await api('/resolve', { url: 'https://soundcloud.com/' + p });
-    if (token !== viewToken) return;
-    if (t.kind !== 'track') throw new Error('Not a track: ' + path);
-    const related = await api(`/tracks/${t.id}/related`, { limit: 20 }).catch(() => ({ collection: [] }));
-    if (token !== viewToken) return;
-    addTracks([t, ...related.collection]);
-    // Their page never came up (blocked, signed out of it, offline): our own view.
-    setTimeout(() => { if (token === viewToken && f.isConnected && !webiReady) viewTrack(p, token).catch(() => {}); }, 15000);
-    return { title: t.title };
-  }
-
   // Page title for the title bar pill, and which header tab is selected.
   const PROFILE_TAB_KEYS = new Set([...PROFILE_TABS.map(([k]) => k).filter(Boolean), ...PROFILE_EMBED_TABS]);
   async function render(path) {
@@ -1889,7 +1720,8 @@
     if (parts.length === 1 || PROFILE_TAB_KEYS.has(parts[1])) return { ...(await viewProfile(parts[0], parts[1] || '', token)), nav: '' };
     // A track's likes, reposts, related and sets lists: SoundCloud's own pages.
     if (parts.length > 2 && !/^s-/.test(parts[2])) return viewEmbed(path, token);
-    return { ...(await viewTrackPage(p, token)), nav: '' };
+    // native API track page (skips ~200 MB /n/ Next.js iframe)
+    return { ...(await viewTrack(p, token)), nav: '' };
   }
 
   // Like / repost / follow / copy-link / more buttons, by delegation.
@@ -2022,31 +1854,7 @@
   const accounts = window.__accounts || { accounts: [{ id: 'default', name: '', avatar: '' }], current: 'default' };
   function accountRows(list, rowClass) {
     list.replaceChildren();
-    for (const acc of accounts.accounts) {
-      const current = acc.id === accounts.current;
-      const row = list.appendChild(document.createElement('li')).appendChild(Object.assign(document.createElement('a'), { className: rowClass + ' pocAccountRow', href: '#' }));
-      row.append(Object.assign(document.createElement(acc.avatar ? 'img' : 'span'), { className: 'pocAccountAvatar', src: acc.avatar || '' }),
-        Object.assign(document.createElement('span'), { className: 'pocAccountName', textContent: acc.name || 'Signed out' }));
-      if (current) row.append(Object.assign(document.createElement('span'), { className: 'pocAccountCheck', innerHTML: strokeIcon('M3.5 8.5l3 3 6-7'), title: 'Current account' }));
-      else if (acc.id !== 'default') {
-        const x = row.appendChild(Object.assign(document.createElement('button'), { className: 'pocAccountRemove', innerHTML: strokeIcon('M4.5 4.5l7 7m0-7l-7 7'), title: 'Remove this account and its sign-in from the app' }));
-        x.addEventListener('click', e => {
-          e.preventDefault(); e.stopPropagation();
-          // (no confirm() dialog in the webview: a second click confirms)
-          if (!x.classList.contains('confirm')) {
-            x.classList.add('confirm'); x.textContent = 'Remove?';
-            return setTimeout(() => { x.classList.remove('confirm'); x.innerHTML = strokeIcon('M4.5 4.5l7 7m0-7l-7 7'); }, 3000);
-          }
-          window.ipc?.postMessage('account:remove:' + acc.id);
-          accounts.accounts = accounts.accounts.filter(a => a !== acc);
-          row.parentElement.remove();
-        });
-      }
-      row.addEventListener('click', e => { e.preventDefault(); if (!current) window.ipc?.postMessage('account:switch:' + acc.id); });
-    }
-    const add = list.appendChild(document.createElement('li')).appendChild(Object.assign(document.createElement('a'), { className: rowClass + ' pocAccountRow', href: '#' }));
-    add.append(Object.assign(document.createElement('span'), { className: 'pocAccountAvatar pocAccountPlus', textContent: '+' }), Object.assign(document.createElement('span'), { className: 'pocAccountName', textContent: 'Add account' }));
-    add.addEventListener('click', e => { e.preventDefault(); window.ipc?.postMessage('account:add'); });
+    window.__scShell.renderAccountRows(list, rowClass, accounts);
   }
   // SoundCloud's "H" dialog, listing what this app supports.
   function openShortcuts() {
@@ -2516,6 +2324,11 @@
       audio.src = stream.url;
     } else {
       hls = new Hls({
+        // cap MSE buffers (defaults: backBufferLength=Infinity, maxBufferSize=60 MB)
+        backBufferLength: 15,
+        maxBufferLength: 15,
+        maxMaxBufferLength: 30,
+        maxBufferSize: 10 * 1000 * 1000,
         xhrSetup: (xhr, url) => { if (new URL(url).pathname.endsWith('.m3u8')) xhr.setRequestHeader('X-SC-Application-Id', appId); },
         // hls.js unwraps the PlayReady challenge and sends the licence back as is.
         ...(drm && !isMac && {
@@ -2565,7 +2378,6 @@
     $('badgeTitle').dataset.href = $('badgeArt').closest('a').dataset.href = trackPath(t);
     $('badgeUser').dataset.href = t.user?.permalink || '';
     paintSocial();
-    webiTrack();
   }
   // Paints every like/repost/follow button on screen from the id sets.
   function paintSocial() {
@@ -2790,106 +2602,15 @@
   $('showQueue').onclick = e => { e.preventDefault(); toggleQueue(); };
   $('queueHide').onclick = () => toggleQueue(false);
   $('searchForm').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) go('search?q=' + encodeURIComponent(q)); };
-  // Suggestions while typing, as chrome.js shows them over soundcloud.com:
-  // matches in your own library first (likes, your tracks, liked and created
-  // playlists, followings, reposts), then SoundCloud's results and query
-  // suggestions. Rows are divs: the document's link handler would take <a>s.
-  {
-    const search = $('searchForm'), input = search.q;
-    const toItem = (o, src) => {
-      if (!o?.permalink_url) return null;
-      const user = o.kind === 'user';
-      return { title: user ? o.username : o.title, sub: [src, user ? '' : o.user?.username].filter(Boolean).join(' · '), user,
-        art: (o.artwork_url || o.avatar_url || o.user?.avatar_url || '').replace('-large.', '-t50x50.'), path: new URL(o.permalink_url).pathname.slice(1) };
-    };
-    const library = new Map(); // path -> item, filled in the background on first focus
-    let libraryAt = 0;
-    const loadLibrary = () => {
-      if (!me || Date.now() - libraryAt < 10 * 60e3) return;
-      libraryAt = Date.now();
-      const sources = [
-        [`/users/${me.id}/tracks`, x => [x, 'Your track']],
-        [`/users/${me.id}/playlists`, x => [x, x.is_album ? 'Your album' : 'Your playlist']],
-        ['/me/library/all', x => [x.playlist || x.system_playlist, /like/.test(x.type) ? 'Liked' : 'Yours']],
-        [`/users/${me.id}/track_likes`, x => [x.track, 'Liked']],
-        [`/users/${me.id}/followings`, x => [x, 'Following']],
-        [`/stream/users/${me.id}/reposts`, x => [x.track || x.playlist, 'Reposted']],
-      ];
-      for (const [path, pick] of sources) (async () => {
-        // Note: whole library in memory, capped at 50 pages (10k items) a source.
-        let page = await api(path, { limit: 200, linked_partitioning: 1 }).catch(() => null);
-        for (let n = 0; page && n < 50; n++) {
-          for (const x of page.collection || []) { const it = toItem(...pick(x)); if (it && !library.has(it.path)) library.set(it.path, it); }
-          if (suggest.classList.contains('open')) renderSuggest();
-          page = page.next_href && await api(page.next_href).catch(() => null);
-        }
-      })();
-    };
-    const matchLibrary = q => {
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
-      for (const it of library.values()) {
-        const t = it.title.toLowerCase(), hay = t + ' ' + it.sub.toLowerCase();
-        if (words.every(w => hay.includes(w))) out.push([t.startsWith(words[0]) ? 0 : t.includes(' ' + words[0]) ? 1 : 2, it]);
-      }
-      return out.sort((a, b) => a[0] - b[0]).slice(0, 6).map(x => x[1]);
-    };
-    const suggest = search.appendChild(Object.assign(document.createElement('div'), { className: 'pocSuggest', role: 'listbox' }));
-    let remote = { q: '', items: [], queries: [] }, remoteTimer, remoteSeq = 0;
-    const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
-    const row = (path, title, sub, art, round) => {
-      const r = el('div', 'pocSuggestRow');
-      r.setAttribute('role', 'option');
-      r.dataset.path = path;
-      r.append(art === null ? el('span', 'pocSuggestIcon') : Object.assign(el('img', round ? 'round' : ''), art ? { src: art } : {}));
-      const text = r.appendChild(el('span', 'pocSuggestText'));
-      text.append(el('span', 'pocSuggestTitle', title));
-      if (sub) text.append(el('span', 'pocSuggestSub', sub));
-      return r;
-    };
-    function renderSuggest() {
-      const q = input.value.trim();
-      suggest.replaceChildren();
-      if (!q) return suggest.classList.remove('open');
-      suggest.append(row('search?q=' + encodeURIComponent(q), `Search for “${q}”`, '', null));
-      const mine = matchLibrary(q), seen = new Set(mine.map(it => it.path));
-      const section = (label, items) => { if (items.length) { suggest.append(el('div', 'pocSuggestHead', label)); items.forEach(it => suggest.append(it)); } };
-      section('In your library', mine.map(it => row(it.path, it.title, it.sub, it.art, it.user)));
-      if (remote.q === q) {
-        section('On SoundCloud', remote.items.filter(it => !seen.has(it.path)).map(it => row(it.path, it.title, it.sub, it.art, it.user)));
-        section('Suggestions', remote.queries.filter(s => s.toLowerCase() !== q.toLowerCase()).slice(0, 4).map(s => row('search?q=' + encodeURIComponent(s), s, '', null)));
-      }
-      suggest.classList.add('open');
-    }
-    const fetchRemote = q => {
-      const seq = ++remoteSeq;
-      Promise.all([api('/search', { q, limit: 6 }).catch(() => ({})), api('/search/queries', { q, limit: 6 }).catch(() => ({}))]).then(([r, s]) => {
-        if (seq !== remoteSeq) return;
-        remote = { q, items: (r.collection || []).map(o => toItem(o, o.kind === 'user' ? 'Profile' : o.kind === 'playlist' ? (o.is_album ? 'Album' : 'Playlist') : '')).filter(Boolean), queries: (s.collection || []).map(x => x.output) };
-        renderSuggest();
-      });
-    };
-    const pickRow = r => { go(r.dataset.path); input.blur(); };
-    input.addEventListener('focus', () => { loadLibrary(); renderSuggest(); });
-    input.addEventListener('input', () => {
-      renderSuggest();
-      clearTimeout(remoteTimer);
-      const q = input.value.trim();
-      if (q) remoteTimer = setTimeout(() => fetchRemote(q), 150);
-    });
-    input.addEventListener('blur', () => suggest.classList.remove('open'));
-    input.addEventListener('keydown', e => {
-      const rows = [...suggest.querySelectorAll('.pocSuggestRow')], i = rows.findIndex(r => r.classList.contains('active'));
-      if (e.key === 'Escape') input.blur();
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        rows[i]?.classList.remove('active');
-        const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - (i < 0 ? 0 : 1))) % rows.length];
-        n?.classList.add('active'); n?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); pickRow(rows[i]); }
-    });
-    suggest.addEventListener('mousedown', e => e.preventDefault()); // keep the input's focus
-    suggest.addEventListener('click', e => { const r = e.target.closest('.pocSuggestRow'); if (r) pickRow(r); });
-  }
+  // search suggestions (shell.js)
+  window.__scShell.initSearchSuggestions({
+    container: $('searchForm'),
+    input: $('searchForm').q,
+    apiGet: p => api(p.startsWith('http') ? p : '/' + p),
+    getMe: () => me,
+    onPick: path => go(path),
+    leadingSlash: false,
+  });
   // Every in-app link carries its route in data-href; other links never navigate the page.
   document.addEventListener('click', e => {
     const a = e.target.closest('a');
@@ -2902,7 +2623,7 @@
   // --- Navigation: our own back/forward list. WebKit keeps no history for a
   // page loaded from an HTML string (pushState isn't recorded), so the title
   // bar's buttons walk this instead.
-  const navStack = ['discover'];
+  const navStack = [window.__initialPath || 'discover'];
   let navIndex = 0;
   const pathNow = () => navStack[navIndex];
   async function route() {
@@ -3006,7 +2727,7 @@
   urlInput.addEventListener('blur', () => tabEl.classList.remove('editing'));
 
   // --- Settings: saved by the Rust side (settings.json).
-  const settings = Object.assign({ navButtons: true, downloadButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true }, window.__settings || {});
+  const settings = Object.assign({ navButtons: true, downloadButton: true, downloadBarButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true }, window.__settings || {});
   if (window.__appVersion) $('appVersion').textContent = `Version: ${window.__appVersion}`;
   $('trayHint').hidden = !isLinux;
   $('dlOpenFolder').onclick = () => window.ipc?.postMessage('downloads:open-folder');
@@ -3015,6 +2736,8 @@
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   function applySettings() {
     $('navControls').classList.toggle('hidden', !settings.navButtons);
+    $('dlBtn').hidden = !settings.downloadButton || !settings.downloadBarButton;
+    document.body.classList.toggle('pocNoDl', !settings.downloadButton);
     const dark = settings.theme === 'system' ? darkQuery.matches : settings.theme !== 'light';
     document.body.classList.toggle('theme-dark', dark);
     document.body.classList.toggle('theme-light', !dark);
@@ -3026,7 +2749,6 @@
     // Native scrollbars (Windows) and form controls follow this, ours and in framed pages.
     document.documentElement.style.colorScheme = themeName();
     document.querySelectorAll('.pocEmbed').forEach(f => { try { f.contentDocument.documentElement.style.colorScheme = themeName(); } catch {} });
-    toWebi({ kind: 'set-theme', theme: themeName() });
   }
   function oledStyle(doc, on) {
     if (!doc?.head) return;
@@ -3050,168 +2772,38 @@
   };
   const toggleSettings = force => $('settings').classList.toggle('visible', force);
 
-  // --- Downloads (downloads.rs, yt-dlp), as chrome.js has them over soundcloud.com:
-  // a button under every track, album and playlist, and the panel listing each
-  // download and, for an album or playlist, each of its tracks.
+  // downloads (shell.js)
   {
-    const post = m => window.ipc?.postMessage(m);
-    const sicon = d => `<svg width="16" height="16" viewBox="0 0 16 16"><path d="${d}" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const dlPanel = $('downloads'), dlList = dlPanel.querySelector('.pocDlList'), dlBadge = document.querySelector('#dlBtn .pocDlBadge');
     $('dlInstall').textContent = isWin ? 'winget install yt-dlp' : isLinux ? 'from your package manager, or pip install yt-dlp' : 'brew install yt-dlp';
-    const toggleDownloads = force => {
-      dlPanel.hidden = !(force ?? dlPanel.hidden);
-      if (!dlPanel.hidden) post('downloads:get');
-    };
-    $('dlBtn').onclick = () => toggleDownloads();
-    const showDlButton = () => document.body.classList.toggle('pocNoDl', !settings.downloadButton);
-    showDlButton();
-    document.querySelectorAll('[data-setting="downloadButton"]').forEach(el => el.addEventListener('change', showDlButton));
-    const bytes = b => {
-      const u = ['B', 'KB', 'MB', 'GB'];
-      let i = 0;
-      while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-      return `${b.toFixed(i === 0 || b >= 100 ? 0 : 1)} ${u[i]}`;
-    };
-    const eta = sec => { const s = Math.round(sec); return s < 60 ? `${s}s left` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s left` : `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m left`; };
-    const join = (...p) => p.filter(Boolean).join(' · ');
-    const isActive = it => ['queued', 'downloading', 'processing'].includes(it.status);
-    const make = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
-    const lowBadge = q => q?.low ? make('span', 'pocDlLow', 'Low quality') : '';
-    const trackState = t => ({
-      waiting: 'Waiting', skipped: t.reason, failed: t.reason || 'Failed',
-      downloading: t.total ? `${Math.round(100 * (t.downloaded || 0) / t.total)}%` : 'Starting…',
-      done: join(t.size ? bytes(t.size) : '', t.quality?.label),
-    })[t.status] || t.status;
-    const expanded = new Set();
-    let lastItems = [];
-    window.__downloads = items => {
-      lastItems = items;
-      const running = items.filter(isActive).length;
-      dlBadge.hidden = !running;
-      dlBadge.textContent = running;
-      dlList.replaceChildren(...items.map(it => {
-        const row = make('div', `pocDlRow ${it.status}`);
-        row.dataset.id = it.id;
-        const head = row.appendChild(make('div', 'pocDlHead'));
-        const many = it.tracks.length > 1;
-        if (many) {
-          const open = expanded.has(it.id);
-          const arrow = head.appendChild(make('button', open ? 'pocDlArrow open' : 'pocDlArrow'));
-          arrow.innerHTML = sicon('M6 3.5 10.5 8 6 12.5');
-          Object.assign(arrow, { title: open ? 'Hide the tracks' : 'Show every track' });
-          arrow.dataset.dl = 'expand';
-        }
-        head.appendChild(make('div', 'pocDlTitle', it.title)).title = it.title;
-        const file = it.tracks.some(t => t.hasFile);
-        if (isActive(it) || file) head.appendChild(make('button', '', isActive(it) ? 'Cancel' : 'Show')).dataset.dl = isActive(it) ? 'cancel' : 'show';
-        const done = it.tracks.filter(t => t.status === 'done'), cur = it.tracks.find(t => t.status === 'downloading');
-        if (isActive(it)) {
-          const progress = row.appendChild(make('progress'));
-          const frac = cur?.total ? (cur.downloaded || 0) / cur.total : 0;
-          if (it.tracks.length && (cur?.total || done.length)) progress.value = (done.length + frac) / it.tracks.length;
-        }
-        const skipped = it.tracks.filter(t => t.status === 'skipped' || t.status === 'failed');
-        const low = done.filter(t => t.quality?.low).length;
-        const size = done.reduce((n, t) => n + (t.size || 0), 0);
-        const detail = row.appendChild(make('div', 'pocDlDetail'));
-        if (it.status === 'queued') detail.textContent = 'Waiting…';
-        else if (it.status === 'downloading') detail.textContent = join(many && cur ? `Track ${it.tracks.indexOf(cur) + 1} of ${it.tracks.length}` : '',
-          cur?.downloaded != null ? (cur.total ? `${bytes(cur.downloaded)} of ${bytes(cur.total)}` : bytes(cur.downloaded)) : 'Starting…',
-          it.speed ? `${bytes(it.speed)}/s` : '', it.eta != null ? eta(it.eta) : '');
-        else if (it.status === 'processing') detail.textContent = 'Finishing…';
-        else if (it.status === 'done') {
-          detail.textContent = join('Done', many ? `${done.length} of ${it.tracks.length} tracks` : '', size ? bytes(size) : '', !many ? done[0]?.quality?.label : '',
-            many && low ? `${low} in low quality` : '', skipped.length ? `${skipped.length} skipped (${[...new Set(skipped.map(t => t.reason))].join(', ')})` : '');
-          if (!many) detail.append(lowBadge(done[0]?.quality));
-        } else detail.textContent = it.status === 'cancelled' ? 'Cancelled' : it.error || 'Failed';
-        if (many && expanded.has(it.id)) {
-          const ol = row.appendChild(make('ol', 'pocDlTracks'));
-          it.tracks.forEach((t, n) => {
-            const li = ol.appendChild(make('li', `pocDlTrack ${t.status}`));
-            li.append(make('span', 'n', n + 1), Object.assign(make('span', 't', t.title), { title: t.title }));
-            const st = li.appendChild(make('span', 's', trackState(t)));
-            st.append(lowBadge(t.quality));
-            if (t.status === 'downloading' && t.total) li.appendChild(make('progress')).value = (t.downloaded || 0) / t.total;
-            if (t.hasFile) Object.assign(li.appendChild(make('button', 'show', 'Show')), { title: 'Show in folder' }).dataset.dl = 'show:' + n;
-          });
-        }
-        return row;
-      }));
-    };
-    // pointerdown: the list is redrawn several times a second, which would
-    // swallow a click whose press and release land on different redraws
-    dlPanel.addEventListener('pointerdown', e => {
-      const b = e.target.closest('[data-dl]');
-      if (!b || e.button !== 0) return;
-      e.preventDefault();
-      const [what, track] = b.dataset.dl.split(':'), id = Number(b.closest('.pocDlRow')?.dataset.id);
-      if (what === 'close') return toggleDownloads(false);
-      if (what === 'expand') { expanded.has(id) ? expanded.delete(id) : expanded.add(id); return window.__downloads(lastItems); }
-      post(['downloads', what, ...(id ? [id] : []), ...(track ? [track] : [])].join(':'));
+    const dl = window.__scShell.initDownloads({
+      panel: $('downloads'),
+      badge: document.querySelector('#dlBtn .pocDlBadge'),
+      barBtn: $('dlBtn'),
+      apiGet: p => api('/' + p),
+      getToken: () => token,
+      getSettings: () => settings,
     });
-    for (const t of ['keydown', 'keypress', 'keyup']) dlPanel.addEventListener(t, e => e.stopPropagation());
-
-    const DL_ICON = sicon('M8 2.5v8m0 0L4.75 7.25M8 10.5l3.25-3.25M3 13.25h10');
-    // Every title of an album or playlist up front (the API's playlist has the
-    // full track only for the first few).
-    const describe = async url => {
-      const o = await api('/resolve', { url });
-      const name = t => [t.user?.username, t.title].filter(Boolean).join(' - ');
-      if (o.kind !== 'playlist') return { title: name(o), tracks: [{ id: o.id, title: name(o) }] };
-      const full = new Map(o.tracks.filter(t => t.title).map(t => [t.id, t]));
-      const missing = o.tracks.filter(t => !t.title).map(t => t.id);
-      for (let i = 0; i < missing.length; i += 50) for (const t of await api('/tracks', { ids: missing.slice(i, i + 50).join(',') })) full.set(t.id, t);
-      // within an album or playlist, the uploader only for tracks by someone else
-      const own = t => t.user?.id === o.user?.id ? t.title : name(t);
-      return { title: name(o), tracks: o.tracks.map((t, n) => ({ id: t.id, title: full.has(t.id) ? own(full.get(t.id)) : `Track ${n + 1}` })) };
-    };
-    const startDownload = async url => {
-      url = url.split(/[?#]/)[0];
-      toggleDownloads(true);
-      const info = await describe(url).catch(() => ({ title: '', tracks: [] }));
-      post('download:' + JSON.stringify({ url, token: settings.downloadUseAccount === false ? '' : token || '', ...info }));
-    };
+    $('dlBtn').onclick = () => dl.toggle();
     const addDownloadButtons = () => {
-      if (!settings.downloadButton) {
-        // switched off: none in a track page's frame either
-        try { document.querySelector('.pocEmbed')?.contentDocument?.querySelectorAll('.pocDownload').forEach(b => b.remove()); } catch {}
-        return;
-      }
+      if (!settings.downloadButton || document.hidden) return;
       for (const actions of document.querySelectorAll('.soundActions:not(:has(.pocDownload))')) {
         const size = actions.classList.contains('soundActions__small') ? 'small' : 'medium';
         const b = Object.assign(document.createElement('button'), { type: 'button', title: 'Download', className: `pocDownload sc-button-secondary sc-button sc-button-${size} sc-button-icon sc-button-responsive` });
         b.setAttribute('aria-label', 'Download');
-        b.innerHTML = `<div>${DL_ICON}</div>`;
+        b.innerHTML = `<div>${window.__scShell.DL_ICON}</div>`;
         b.addEventListener('click', e => {
           e.preventDefault(); e.stopPropagation();
-          // the row it sits in, else the page it heads (a playlist's own actions)
           const link = b.closest('.sound, .soundBadge, .trackItem')?.querySelector('a.soundTitle__title, a.trackItem__trackTitle');
           const url = link?.href || 'https://soundcloud.com/' + pathNow().split('?')[0];
-          startDownload(url);
+          dl.start(url);
         });
         (actions.querySelector('.sc-button-group') || actions).append(b);
       }
-      // Track pages are SoundCloud's /n/ frame with its own action row: a copy
-      // of its "Add to playlist" button (styles, not handlers) after it.
-      const f = document.querySelector('.pocEmbed'), d = (() => { try { return f?.contentDocument; } catch { return null; } })();
-      const add = d && !d.querySelector('.pocDownload') && d.querySelector('button[aria-label="Add to playlist"]');
-      if (add && /^[^/]+\/[^/?]+(\?|$)/.test(pathNow())) {
-        const wrap = add.parentElement.children.length === 1 ? add.parentElement : add;
-        const copy = wrap.cloneNode(true), b = copy.matches('button') ? copy : copy.querySelector('button');
-        b.classList.add('pocDownload');
-        b.setAttribute('aria-label', 'Download');
-        b.title = 'Download';
-        const svg = b.querySelector('svg');
-        if (svg) svg.outerHTML = DL_ICON.replace(/width="16" height="16"/, `width="${svg.getAttribute('width') || 16}" height="${svg.getAttribute('height') || 16}"`);
-        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); startDownload('https://soundcloud.com/' + pathNow()); });
-        wrap.after(copy);
-      }
     };
     let queued = false;
-    // (a timer, not requestAnimationFrame, which waits while the window is hidden)
-    new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; addDownloadButtons(); }, 100); } }).observe($('content'), { childList: true, subtree: true });
-    // Note: polls a track page's frame each second (its DOM isn't under the observer).
-    setInterval(() => { if (document.querySelector('.pocEmbed')) addDownloadButtons(); }, 1000);
+    const queueDl = () => { if (!document.hidden && !queued) { queued = true; setTimeout(() => { queued = false; addDownloadButtons(); }, 100); } };
+    new MutationObserver(queueDl).observe($('content'), { childList: true, subtree: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) queueDl(); });
   }
 
   // Last.fm: the Rust side signs in (browser approval) and scrobbles.
@@ -3263,46 +2855,8 @@
 
   paintPlayState(); paintVolume();
 
-  // --- Page scrollbar from under our bar to above the player; shows while
-  // scrolling or hovered, as an overlay scrollbar would, and drags (as chrome.js).
-  {
-    const thumb = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'pocScroll' }));
-    let fade;
-    const scrollGeometry = () => {
-      const player = $('playControls');
-      const bottom = player ? Math.max(0, innerHeight - player.getBoundingClientRect().top) : 0;
-      const track = innerHeight - 32 - bottom, total = document.documentElement.scrollHeight;
-      const size = Math.max(32, track * innerHeight / total);
-      return { track, size, max: total - innerHeight };
-    };
-    const drawScroll = flash => {
-      const { track, size, max } = scrollGeometry();
-      thumb.style.display = max > 1 && track > size ? 'block' : 'none';
-      thumb.style.top = 32 + (track - size) * Math.min(1, scrollY / max) + 'px';
-      thumb.style.height = size + 'px';
-      if (flash === true) { thumb.classList.add('on'); clearTimeout(fade); fade = setTimeout(() => thumb.classList.remove('on'), 1000); }
-    };
-    addEventListener('scroll', () => drawScroll(true), { passive: true });
-    addEventListener('resize', drawScroll);
-    new ResizeObserver(() => drawScroll()).observe(document.body);
-    thumb.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      thumb.setPointerCapture(e.pointerId);
-      thumb.classList.add('drag');
-      const { track, size, max } = scrollGeometry(), y0 = e.clientY, s0 = scrollY;
-      const move = m => scrollTo(scrollX, s0 + (m.clientY - y0) * max / (track - size));
-      thumb.addEventListener('pointermove', move);
-      thumb.addEventListener('pointerup', () => { thumb.removeEventListener('pointermove', move); thumb.classList.remove('drag'); }, { once: true });
-    });
-  }
-
-  // Download progress from the Rust side, shown over the player bar.
-  window.__downloadStatus = msg => {
-    const t = $('pocToast') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pocToast', className: 'pocToast', role: 'status' }));
-    t.textContent = msg;
-    clearTimeout(t.hideTimer);
-    t.hideTimer = setTimeout(() => t.remove(), /…$/.test(msg) ? 60000 : 5000);
-  };
+  window.__scShell.initScrollbar(() => $('playControls'));
+  window.__scShell.initToast();
 
 
   // For stdin-driven tests.
@@ -3310,20 +2864,17 @@
 
   (async () => {
     applyAssets(store.get('assets'));
-    // SoundCloud's stylesheets before anything is shown, the sign-in page too
-    // (a first launch, signed out, has none stored yet). Once the key and
-    // stylesheets are cached, check for new ones in the background: it fetches
-    // their home page and a 3 MB bundle, which held up every launch.
-    const fresh = refreshFromSite().catch(e => log('asset refresh failed: ' + e.message));
-    if (!clientId || !store.get('assets')) await fresh;
+    // fetch keys/css in rust only when uncached
+    if (!clientId || !store.get('assets')) {
+      await refreshFromSite().catch(e => log('asset refresh failed: ' + e.message));
+    }
     if (!token) return go('signin');
     me = await api('/me');
-    // only once signed in: collected without `me`, it skips your own profile
-    // (the Edit button, your sidebar) and saves styles missing them
-    fresh.then(() => {
+    // harvest CSS/icons only when uncached; skip 11 background iframes on hash rotation
+    if (!window.__scStylesVersion || !ICONS.play) {
       const version = HARVEST_REV + ' ' + (store.get('assets')?.css || []).join(' ');
-      if (window.__scStylesVersion !== version || !ICONS.play) harvest(version).catch(e => log('harvest failed: ' + e.message));
-    });
+      harvest(version).catch(e => log('harvest failed: ' + e.message));
+    }
     // the account list shows its name and avatar
     const mine = { name: me.username, avatar: me.avatar_url || '' };
     Object.assign(accounts.accounts.find(a => a.id === accounts.current) || {}, mine);

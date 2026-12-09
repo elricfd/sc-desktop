@@ -91,35 +91,66 @@ pub fn parse_title(title: &str, uploader: &str) -> (String, String) {
     let title = title.lines().next().unwrap_or("").trim();
     let fallback = || (if uploader.is_empty() { "Unknown Artist".into() } else { uploader.to_string() }, if title.is_empty() { "Unknown Track".into() } else { title.to_string() });
     let invalid = |t: &str| {
-        let c: Vec<char> = t.chars().collect();
-        t.trim().is_empty()
-            || c.first().is_some_and(|x| DASHES.contains(x))
-            || c.last().is_some_and(|x| DASHES.contains(x))
-            || c.windows(5).any(|w| w.iter().all(|x| *x == w[0]))
-            || c.windows(2).any(|w| DASHES.contains(&w[0]) && DASHES.contains(&w[1]))
+        if t.trim().is_empty()
+            || t.chars().next().is_some_and(|x| DASHES.contains(&x))
+            || t.chars().next_back().is_some_and(|x| DASHES.contains(&x))
+        {
+            return true;
+        }
+        let mut prev: Option<char> = None;
+        let mut run = 0usize;
+        for ch in t.chars() {
+            if prev == Some(ch) {
+                run += 1;
+                if run >= 5 {
+                    return true;
+                }
+            } else {
+                run = 1;
+            }
+            if prev.is_some_and(|p| DASHES.contains(&p)) && DASHES.contains(&ch) {
+                return true;
+            }
+            prev = Some(ch);
+        }
+        false
     };
     // First separator: whitespace + dashes + whitespace, or 2+ dashes.
-    let c: Vec<char> = title.chars().collect();
-    for i in 0..c.len() {
-        let (start, end) = if c[i].is_whitespace() {
-            let mut j = i + 1;
-            while j < c.len() && DASHES.contains(&c[j]) { j += 1; }
-            if j == i + 1 || j >= c.len() || !c[j].is_whitespace() { continue; }
-            let mut k = j;
-            while k < c.len() && c[k].is_whitespace() { k += 1; }
-            (i, k)
-        } else if DASHES.contains(&c[i]) && c.get(i + 1).is_some_and(|x| DASHES.contains(x)) {
-            let mut j = i;
-            while j < c.len() && DASHES.contains(&c[j]) { j += 1; }
-            (i, j)
+    let mut it = title.char_indices().peekable();
+    while let Some((i, ch)) = it.next() {
+        let (start, end) = if ch.is_whitespace() {
+            let mut dash_count = 0usize;
+            let mut after_dashes = None;
+            let tail_offset = i + ch.len_utf8();
+            for (j, c2) in title[tail_offset..].char_indices() {
+                if DASHES.contains(&c2) {
+                    dash_count += 1;
+                } else {
+                    after_dashes = Some((tail_offset + j, c2));
+                    break;
+                }
+            }
+            let Some((ws_start, c2)) = after_dashes else { continue };
+            if dash_count == 0 || !c2.is_whitespace() { continue; }
+            let end = title[ws_start..]
+                .char_indices()
+                .find(|(_, c3)| !c3.is_whitespace())
+                .map_or(title.len(), |(k, _)| ws_start + k);
+            (i, end)
+        } else if DASHES.contains(&ch) && it.peek().is_some_and(|(_, next)| DASHES.contains(next)) {
+            let end = title[i..]
+                .char_indices()
+                .find(|(_, c2)| !DASHES.contains(c2))
+                .map_or(title.len(), |(k, _)| i + k);
+            (i, end)
         } else {
             continue;
         };
         if start == 0 { break; }
-        let artist: String = c[..start].iter().collect::<String>().trim().to_string();
-        let track: String = c[end..].iter().collect::<String>().trim().to_string();
-        if !artist.is_empty() && !track.is_empty() && !invalid(&artist) && !invalid(&track) {
-            return (artist, track);
+        let artist = title[..start].trim();
+        let track = title[end..].trim();
+        if !artist.is_empty() && !track.is_empty() && !invalid(artist) && !invalid(track) {
+            return (artist.to_string(), track.to_string());
         }
         break;
     }
@@ -162,10 +193,14 @@ fn send(c: &mut Conn, op: u32, payload: &Value) -> std::io::Result<()> {
 }
 
 fn recv(c: &mut Conn) -> std::io::Result<Value> {
+    const MAX_FRAME: usize = 1024 * 1024;
     let mut head = [0u8; 8];
     c.read_exact(&mut head)?;
     let op = u32::from_le_bytes(head[..4].try_into().unwrap());
     let len = u32::from_le_bytes(head[4..].try_into().unwrap()) as usize;
+    if len > MAX_FRAME {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "discord ipc frame too large"));
+    }
     let mut body = vec![0u8; len];
     c.read_exact(&mut body)?;
     let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);

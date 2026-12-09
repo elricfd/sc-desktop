@@ -41,14 +41,6 @@
     .header__right > .header__navMenu:has(.header__moreButton) { display: none !important; }
     .dropdownMenu:has(.moreMenu) { opacity: 0 !important; pointer-events: none !important; }
     .header__userNavUsernameButton { order: 1; margin-left: 8px; }
-    .pocAccountRow { display: flex !important; align-items: center; gap: 8px; }
-    .pocAccountAvatar { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: rgba(128, 128, 128, .3); }
-    .pocAccountPlus { display: flex; align-items: center; justify-content: center; background: none !important; font-size: 18px; line-height: 1; }
-    .pocAccountName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pocAccountCheck { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; opacity: .7; }
-    .pocAccountRemove { flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font-size: 15px; line-height: 1; opacity: .5; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .pocAccountRemove:hover { opacity: 1; background: rgba(128, 128, 128, .2); }
-    .pocAccountRemove.confirm { width: auto; padding: 0 6px; font-size: 12px; opacity: 1; color: #f50; }
     /* Our bar has the search; Artist Studio is "Artist" (see below); no chevron by the avatar. */
     header.header .header__search, .header__userNavUsernameButtonIcon { display: none !important; }
     /* SoundCloud's header is at least 960 px wide; in a narrower window the
@@ -81,11 +73,6 @@
     .pocTitlebar { --poc-bg: #121212; --poc-text: #fff; --poc-hover: rgba(255, 255, 255, .1);
       position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; height: 32px; background: var(--poc-bg); color: var(--poc-text); user-select: none; -webkit-user-select: none; font: 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
     html.poc-oled .pocTitlebar { --poc-bg: #000; }
-    /* The page's scrollbar would run behind our bar and the player: ours runs between them. */
-    html { scrollbar-width: none; }
-    .pocScroll { display: none; position: fixed; right: 2px; z-index: 2147482999; width: 8px; border-radius: 4px; background: rgba(255, 255, 255, .3); opacity: 0; transition: opacity .3s; }
-    html.theme-light .pocScroll { background: rgba(0, 0, 0, .3); }
-    .pocScroll.on, .pocScroll:hover, .pocScroll.drag { opacity: 1; transition: none; }
     html.theme-light .pocTitlebar { --poc-bg: #fff; --poc-text: #333; --poc-hover: rgba(0, 0, 0, .08); border-bottom: 1px solid rgba(0, 0, 0, .08); }
     .pocTitlebar * { box-sizing: border-box; }
     .pocTitlebar .header-side, .pocTitlebar .header-center { display: flex; align-items: center; min-width: 0; height: 100%; }
@@ -126,54 +113,6 @@
     .pocTitlebar .pocSearch input:focus { outline: none; box-shadow: none; }
     .pocTitlebar .pocSearch input::-webkit-search-cancel-button, .pocTitlebar .pocSearch input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
     html.poc-nodl .pocDownload { display: none !important; }
-    .pocSuggest { display: none; position: absolute; top: 28px; right: 0; width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: 4px 0; border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px; background: #1a1a1a; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); font: 13px Söhne, system-ui, -apple-system, 'Segoe UI', sans-serif; /* SoundCloud's own font */ cursor: default; }
-    html.poc-oled .pocSuggest { background: #000; }
-    html.theme-light .pocSuggest { border-color: rgba(0, 0, 0, .12); background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); }
-    .pocSuggest.open { display: block; }
-    .pocSuggestHead { padding: 10px 12px 4px; font-weight: 600; line-height: 1.2; opacity: .65; }
-    .pocSuggestRow { display: flex; align-items: center; gap: 10px; padding: 5px 12px; color: inherit !important; text-decoration: none !important; }
-    .pocSuggestRow:hover, .pocSuggestRow.active { background: var(--poc-hover); }
-    .pocSuggestRow img { flex: none; width: 32px; height: 32px; border-radius: 3px; object-fit: cover; background: var(--poc-hover); }
-    .pocSuggestRow img.round { border-radius: 50%; }
-    .pocSuggestIcon { flex: none; width: 32px; height: 16px; background: currentColor; opacity: .5; -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" stroke="black" stroke-width="1.5" fill="none"/><path d="M10.5 10.5 14 14" stroke="black" stroke-width="1.5" stroke-linecap="round"/></svg>') center / 16px no-repeat; }
-    .pocTitlebar .pocDlBtn { position: relative; }
-    .pocTitlebar .pocDlBtn[hidden] { display: none; }
-    .pocDlBadge { position: absolute; top: 0; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #f50; color: #fff; font: 600 9px/13px -apple-system, sans-serif; text-align: center; }
-    .pocDownloads { --dl-bg: #1a1a1a; --dl-line: rgba(255, 255, 255, .1); --dl-hover: rgba(255, 255, 255, .08); position: fixed; top: 36px; right: 8px; z-index: 2147483001; width: min(400px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 48px)); display: flex; flex-direction: column; border: 1px solid var(--dl-line); border-radius: 10px; background: var(--dl-bg); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); font: 13px/1.35 Söhne, system-ui, -apple-system, 'Segoe UI', sans-serif; }
-    html.poc-oled .pocDownloads { --dl-bg: #000; }
-    html.theme-light .pocDownloads { --dl-bg: #fff; --dl-line: rgba(0, 0, 0, .12); --dl-hover: rgba(0, 0, 0, .05); color: #222; box-shadow: 0 10px 30px rgba(0, 0, 0, .15); }
-    .pocDownloads[hidden] { display: none; }
-    .pocDownloads header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--dl-line); font-size: 14px; }
-    .pocDownloads button { margin-left: 4px; padding: 3px 8px; border: 1px solid var(--dl-line); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
-    .pocDownloads button:hover { background: var(--dl-hover); }
-    .pocDlList { overflow-y: auto; }
-    .pocDlEmpty { padding: 14px; opacity: .6; font-size: 12px; }
-    .pocDlList:not(:empty) + .pocDlEmpty { display: none; }
-    .pocDlRow { padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--dl-line); }
-    .pocDlHead { display: flex; align-items: center; gap: 6px; }
-    .pocDlHead .pocDlArrow { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 0 0 -6px; padding: 0; border: 0; }
-    .pocDlArrow svg { transition: transform .15s; }
-    .pocDlArrow.open svg { transform: rotate(90deg); }
-    .pocDlTitle { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
-    .pocDlDetail { margin-top: 3px; font-size: 12px; opacity: .65; }
-    .pocDlRow progress, .pocDlTrack progress { width: 100%; height: 4px; margin-top: 6px; -webkit-appearance: none; appearance: none; border: 0; border-radius: 2px; background: var(--dl-line); overflow: hidden; }
-    .pocDlRow progress::-webkit-progress-bar { background: var(--dl-line); }
-    .pocDlRow progress::-webkit-progress-value { background: #f50; }
-    .pocDlRow.error .pocDlDetail { color: #ff6b6b; opacity: 1; }
-    .pocDlLow { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; background: rgba(255, 85, 0, .18); color: #ff7a33; font-size: 11px; font-weight: 600; }
-    .pocDlTracks { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--dl-line); }
-    .pocDlTrack { display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; column-gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--dl-line); font-size: 12px; }
-    .pocDlTrack:last-child { border-bottom: 0; }
-    .pocDlTrack .n { opacity: .5; text-align: right; }
-    .pocDlTrack .t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .pocDlTrack .s { opacity: .65; white-space: nowrap; }
-    .pocDlTrack.skipped .s, .pocDlTrack.failed .s { color: #ff6b6b; opacity: .9; }
-    .pocDlTrack.waiting { opacity: .55; }
-    .pocDlTrack progress { grid-column: 2 / 5; margin-top: 3px; }
-    .pocDlTrack .show { margin: 0 0 0 2px; padding: 1px 6px; font-size: 11px; }
-    .pocSuggestText { display: flex; flex-direction: column; min-width: 0; }
-    .pocSuggestTitle, .pocSuggestSub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .pocSuggestSub { font-size: 12px; opacity: .6; }
     /* Windows (Electron header's platform-win32 layout): no traffic lights;
        window buttons at the far right of a frameless window, resized from its edges. */
     .pocTitlebar .window-controls, .pocEdge { display: none; }
@@ -199,61 +138,9 @@
     .pocTitlebar .window-controls button:hover { background: var(--poc-hover); }
     .pocTitlebar .window-controls .close:hover { background: #e81123; color: #fff; }
     html.platform-win:not(.maximized) .pocEdge { display: block; position: fixed; z-index: 2147483002; }
-    .pocEdge[data-edge=n], .pocEdge[data-edge=s] { left: 6px; right: 6px; height: 4px; cursor: ns-resize; }
-    .pocEdge[data-edge=e], .pocEdge[data-edge=w] { top: 6px; bottom: 6px; width: 4px; cursor: ew-resize; }
-    .pocEdge[data-edge=n] { top: 0; } .pocEdge[data-edge=s] { bottom: 0; } .pocEdge[data-edge=e] { right: 0; } .pocEdge[data-edge=w] { left: 0; }
-    .pocEdge[data-edge$=e][data-edge^=n], .pocEdge[data-edge$=w][data-edge^=n], .pocEdge[data-edge$=e][data-edge^=s], .pocEdge[data-edge$=w][data-edge^=s] { width: 6px; height: 6px; }
-    .pocEdge[data-edge=nw] { top: 0; left: 0; cursor: nwse-resize; } .pocEdge[data-edge=se] { bottom: 0; right: 0; cursor: nwse-resize; }
-    .pocEdge[data-edge=ne] { top: 0; right: 0; cursor: nesw-resize; } .pocEdge[data-edge=sw] { bottom: 0; left: 0; cursor: nesw-resize; }
-
-    /* ---- Settings: the Electron app's panel (src/settings/settingsPanel.css),
-       scoped so its generic selectors don't touch SoundCloud's page. ---- */
-    .pocSettings { --bg-primary: #1a1a1a; --bg-secondary: #262626; --bg-hover: rgba(255, 255, 255, .08); --text-primary: #fff; --text-secondary: rgba(255, 255, 255, .6); --accent: #ff5500; --border: rgba(255, 255, 255, .1); --track: rgba(255, 255, 255, .2);
-      position: fixed; top: 32px; right: 0; bottom: 0; z-index: 2147483001; width: min(380px, 100vw); display: flex; flex-direction: column; font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: var(--text-primary); background: var(--bg-primary); border-left: 1px solid var(--border); user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased;
-      opacity: 0; transform: translateX(16px); pointer-events: none; transition: opacity .15s, transform .15s; }
-    html.poc-oled .pocSettings { --bg-primary: #000; --bg-secondary: #1a1a1a; }
-    html.theme-light .pocSettings { --bg-primary: #fff; --bg-secondary: #f3f3f3; --bg-hover: rgba(0, 0, 0, .06); --text-primary: #222; --text-secondary: rgba(0, 0, 0, .6); --border: rgba(0, 0, 0, .12); --track: rgba(0, 0, 0, .2); }
-    .pocSettings.visible { opacity: 1; transform: none; pointer-events: auto; }
-    .pocSettings * { box-sizing: border-box; margin: 0; padding: 0; }
-    .pocSettings .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 6px 20px; }
-    .pocSettings h1 { font-size: 18px; font-weight: 600; }
-    .pocSettings .close-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-    .pocSettings .close-btn:hover { background: var(--bg-hover); }
-    .pocSettings nav { display: flex; gap: 16px; padding: 8px 20px 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-    .pocSettings nav button { flex: none; white-space: nowrap; }
-    .pocSettings nav button { padding: 6px 0 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
-    .pocSettings nav button.active { color: var(--text-primary); border-bottom-color: var(--accent); }
-    .pocSettings main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
-    .pocSettings h2 { padding: 14px 0 6px; color: var(--text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-    .pocSettings .pocAccountsList { margin: 0; padding: 0; list-style: none; }
-    .pocSettings .pocAccountsItem { min-height: 36px; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; color: inherit; text-decoration: none; cursor: pointer; }
-    .pocSettings .pocAccountsItem:hover { background: var(--bg-hover); }
-    .pocSettings .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 36px; padding: 6px 0; }
-    .pocSettings .row > span:first-child { flex: 1 1 10em; }
-    .pocSettings label.row { cursor: pointer; }
-    .pocSettings .hint { padding: 2px 0 6px; color: var(--text-secondary); font-size: 12px; }
-    .pocSettings .toggle { position: relative; flex: none; width: 36px; height: 20px; }
-    .pocSettings .toggle input { position: absolute; inset: 0; opacity: 0; }
-    .pocSettings .slider { position: absolute; inset: 0; border-radius: 10px; background: var(--track); cursor: pointer; transition: background .15s; }
-    .pocSettings .slider::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
-    .pocSettings input:checked + .slider { background: var(--accent); }
-    .pocSettings input:checked + .slider::before { transform: translateX(16px); }
-    .pocSettings .field { display: block; padding: 6px 0; }
-    .pocSettings .field > span { display: block; margin-bottom: 6px; }
-    .pocSettings .textInput { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: inherit; font: inherit; user-select: text; -webkit-user-select: text; }
-    .pocSettings .textInput:focus { outline: none; border-color: var(--accent); }
-    .pocSettings .buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 6px; }
-    .pocSettings .btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-    .pocSettings .btn:hover { background: var(--bg-hover); }
-    .pocSettings .btn.primary { width: 100%; border-color: transparent; background: var(--accent); color: #fff; font-weight: 600; }
-    .pocSettings .btn.danger { color: #ff5500; }
-    .pocSettings .link { color: #5bb7ff; text-decoration: none; cursor: pointer; }
-    .pocSettings [hidden] { display: none !important; }
-    .pocSettings select { min-width: 140px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: inherit; font: inherit; }
-    .pocToast { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 2147483000; padding: 8px 14px; border-radius: 6px; background: #333; color: #fff; font: 13px/1.4 -apple-system, 'Segoe UI', sans-serif; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
   `;
 
-  const icon = d => `<svg width="16" height="16" viewBox="0 0 16 16"><path d="${d}" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const icon = window.__scShell.icon;
   const markup = `
     <div class="pocTitlebar">
       <div class="header-side">
@@ -375,42 +262,13 @@
 
   function init() {
     const style = document.createElement('style');
-    style.textContent = css;
+    style.textContent = (window.__shellCss || '') + '\n' + css;
     document.head.appendChild(style);
     const root = document.createElement('div');
     root.innerHTML = markup;
     document.body.append(...root.children);
 
-    // --- Page scrollbar from under our bar to above the player; shows while
-    // scrolling or hovered, as an overlay scrollbar would, and drags.
-    const thumb = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'pocScroll' }));
-    let fade;
-    const scrollGeometry = () => {
-      const player = document.querySelector('.playControls__inner');
-      const bottom = player ? Math.max(0, innerHeight - player.getBoundingClientRect().top) : 0;
-      const track = innerHeight - 32 - bottom, total = document.documentElement.scrollHeight;
-      const size = Math.max(32, track * innerHeight / total);
-      return { track, size, max: total - innerHeight };
-    };
-    const drawScroll = flash => {
-      const { track, size, max } = scrollGeometry();
-      thumb.style.display = max > 1 && track > size ? 'block' : 'none';
-      thumb.style.top = 32 + (track - size) * Math.min(1, scrollY / max) + 'px';
-      thumb.style.height = size + 'px';
-      if (flash === true) { thumb.classList.add('on'); clearTimeout(fade); fade = setTimeout(() => thumb.classList.remove('on'), 1000); }
-    };
-    addEventListener('scroll', () => drawScroll(true), { passive: true });
-    addEventListener('resize', drawScroll);
-    new ResizeObserver(() => drawScroll()).observe(document.body);
-    thumb.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      thumb.setPointerCapture(e.pointerId);
-      thumb.classList.add('drag');
-      const { track, size, max } = scrollGeometry(), y0 = e.clientY, s0 = scrollY;
-      const move = m => scrollTo(scrollX, s0 + (m.clientY - y0) * max / (track - size));
-      thumb.addEventListener('pointermove', move);
-      thumb.addEventListener('pointerup', () => { thumb.removeEventListener('pointermove', move); thumb.classList.remove('drag'); }, { once: true });
-    });
+    window.__scShell.initScrollbar(() => document.querySelector('.playControls__inner'));
     const bar = document.querySelector('.pocTitlebar'), panel = document.querySelector('.pocSettings');
     const $ = (sel, el = bar) => el.querySelector(sel);
     const tab = $('.tab'), urlInput = $('.tab-url'), search = $('.pocSearch');
@@ -543,9 +401,7 @@
     });
     search.q.addEventListener('keydown', e => { if (e.key === 'Escape') search.q.blur(); });
 
-    // --- Suggestions while typing: matches in your own library first (likes,
-    // your tracks, liked and created playlists, followings, reposts), then
-    // SoundCloud's results and query suggestions, as its own search box does.
+    // search suggestions (shell.js)
     const apiGet = async path => {
       const cid = window.__sc_hydration?.find(x => x.hydratable === 'apiClient')?.data?.id;
       const tok = document.cookie.split('; ').find(c => c.startsWith('oauth_token='))?.slice(12);
@@ -555,100 +411,14 @@
       if (!r.ok) throw new Error(u.pathname + ' ' + r.status);
       return r.json();
     };
-    const toItem = (o, src) => {
-      if (!o?.permalink_url) return null;
-      const user = o.kind === 'user';
-      return { title: user ? o.username : o.title, sub: [src, user ? '' : o.user?.username].filter(Boolean).join(' · '), user,
-        art: (o.artwork_url || o.avatar_url || o.user?.avatar_url || '').replace('-large.', '-t50x50.'), path: new URL(o.permalink_url).pathname };
-    };
-    const library = new Map(); // path -> item, filled in the background on first focus
-    let libraryAt = 0;
-    const loadLibrary = () => {
-      const me = window.__sc_hydration?.find(x => x.hydratable === 'meUser')?.data;
-      if (!me || Date.now() - libraryAt < 10 * 60e3) return;
-      libraryAt = Date.now();
-      const sources = [
-        [`users/${me.id}/tracks`, x => [x, 'Your track']],
-        [`users/${me.id}/playlists`, x => [x, x.is_album ? 'Your album' : 'Your playlist']],
-        ['me/library/all', x => [x.playlist || x.system_playlist, /like/.test(x.type) ? 'Liked' : 'Yours']],
-        [`users/${me.id}/track_likes`, x => [x.track, 'Liked']],
-        [`users/${me.id}/followings`, x => [x, 'Following']],
-        [`stream/users/${me.id}/reposts`, x => [x.track || x.playlist, 'Reposted']],
-      ];
-      for (const [path, pick] of sources) (async () => {
-        // Note: whole library in memory, capped at 50 pages (10k items) a source.
-        let next = path + '?limit=200&linked_partitioning=1';
-        for (let n = 0; next && n < 50; n++) {
-          const page = await apiGet(next).catch(() => null);
-          if (!page) return;
-          for (const x of page.collection || []) { const it = toItem(...pick(x)); if (it && !library.has(it.path)) library.set(it.path, it); }
-          next = page.next_href;
-          if (suggest.classList.contains('open')) renderSuggest();
-        }
-      })();
-    };
-    const matchLibrary = q => {
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
-      for (const it of library.values()) {
-        const t = it.title.toLowerCase(), hay = t + ' ' + it.sub.toLowerCase();
-        if (words.every(w => hay.includes(w))) out.push([t.startsWith(words[0]) ? 0 : t.includes(' ' + words[0]) ? 1 : 2, it]);
-      }
-      return out.sort((a, b) => a[0] - b[0]).slice(0, 6).map(x => x[1]);
-    };
-    const suggest = search.appendChild(Object.assign(document.createElement('div'), { className: 'pocSuggest', role: 'listbox' }));
-    let remote = { q: '', items: [], queries: [] }, remoteTimer, remoteSeq = 0;
-    const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
-    const row = (path, title, sub, art, round) => {
-      const a = el('a', 'pocSuggestRow');
-      a.dataset.path = path;
-      a.append(art === null ? el('span', 'pocSuggestIcon') : Object.assign(el('img', round ? 'round' : ''), art ? { src: art } : {}));
-      const text = a.appendChild(el('span', 'pocSuggestText'));
-      text.append(el('span', 'pocSuggestTitle', title));
-      if (sub) text.append(el('span', 'pocSuggestSub', sub));
-      return a;
-    };
-    function renderSuggest() {
-      const q = search.q.value.trim();
-      suggest.replaceChildren();
-      if (!q) return suggest.classList.remove('open');
-      suggest.append(row('/search?q=' + encodeURIComponent(q), `Search for “${q}”`, '', null));
-      const mine = matchLibrary(q), seen = new Set(mine.map(it => it.path));
-      const section = (label, items) => { if (items.length) { suggest.append(el('div', 'pocSuggestHead', label)); items.forEach(it => suggest.append(it)); } };
-      section('In your library', mine.map(it => row(it.path, it.title, it.sub, it.art, it.user)));
-      if (remote.q === q) {
-        section('On SoundCloud', remote.items.filter(it => !seen.has(it.path)).map(it => row(it.path, it.title, it.sub, it.art, it.user)));
-        section('Suggestions', remote.queries.filter(s => s.toLowerCase() !== q.toLowerCase()).slice(0, 4).map(s => row('/search?q=' + encodeURIComponent(s), s, '', null)));
-      }
-      suggest.classList.add('open');
-    }
-    const fetchRemote = q => {
-      const seq = ++remoteSeq, e = encodeURIComponent(q);
-      Promise.all([apiGet(`search?q=${e}&limit=6`).catch(() => ({})), apiGet(`search/queries?q=${e}&limit=6`).catch(() => ({}))]).then(([r, s]) => {
-        if (seq !== remoteSeq) return;
-        remote = { q, items: (r.collection || []).map(o => toItem(o, o.kind === 'user' ? 'Profile' : o.kind === 'playlist' ? (o.is_album ? 'Album' : 'Playlist') : '')).filter(Boolean), queries: (s.collection || []).map(x => x.output) };
-        renderSuggest();
-      });
-    };
-    search.q.addEventListener('focus', () => { loadLibrary(); renderSuggest(); });
-    search.q.addEventListener('input', () => {
-      renderSuggest();
-      clearTimeout(remoteTimer);
-      const q = search.q.value.trim();
-      if (q) remoteTimer = setTimeout(() => fetchRemote(q), 150);
+    window.__scShell.initSearchSuggestions({
+      container: search,
+      input: search.q,
+      apiGet,
+      getMe: () => window.__sc_hydration?.find(x => x.hydratable === 'meUser')?.data,
+      onPick: path => go(path),
+      leadingSlash: true,
     });
-    search.q.addEventListener('blur', () => suggest.classList.remove('open'));
-    search.q.addEventListener('keydown', e => {
-      const rows = [...suggest.querySelectorAll('.pocSuggestRow')], i = rows.findIndex(r => r.classList.contains('active'));
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        rows[i]?.classList.remove('active');
-        const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - (i < 0 ? 0 : 1))) % rows.length];
-        n?.classList.add('active'); n?.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); pickRow(rows[i]); }
-    });
-    const pickRow = r => { go(r.dataset.path); search.q.blur(); };
-    suggest.addEventListener('mousedown', e => e.preventDefault()); // keep the input's focus
-    suggest.addEventListener('click', e => { const r = e.target.closest('.pocSuggestRow'); if (r) pickRow(r); });
     // Typing in our fields must not reach SoundCloud's single-key shortcuts (L likes, R reposts…).
     for (const el of [bar, panel]) for (const t of ['keydown', 'keypress', 'keyup']) el.addEventListener(t, e => e.stopPropagation());
 
@@ -696,124 +466,18 @@
     const toggleSettings = force => panel.classList.toggle('visible', force);
     window.__openSettings = () => toggleSettings(true); // the tray's Settings
 
-    // --- Downloads (downloads.rs, yt-dlp): a button under every track,
-    // album and playlist, and our panel listing each download and, for an
-    // album or playlist, each of its tracks with its size and quality.
-    const dlPanel = document.querySelector('.pocDownloads'), dlList = dlPanel.querySelector('.pocDlList'), dlBadge = bar.querySelector('.pocDlBadge');
-    const toggleDownloads = force => {
-      dlPanel.hidden = !(force ?? dlPanel.hidden);
-      if (!dlPanel.hidden) post('downloads:get');
-    };
-    commands.downloads = () => toggleDownloads();
-    const bytes = b => {
-      const u = ['B', 'KB', 'MB', 'GB'];
-      let i = 0;
-      while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-      return `${b.toFixed(i === 0 || b >= 100 ? 0 : 1)} ${u[i]}`;
-    };
-    const eta = sec => { const s = Math.round(sec); return s < 60 ? `${s}s left` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s left` : `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m left`; };
-    const join = (...p) => p.filter(Boolean).join(' · ');
-    const isActive = it => ['queued', 'downloading', 'processing'].includes(it.status);
-    const make = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
-    const lowBadge = q => q?.low ? make('span', 'pocDlLow', 'Low quality') : '';
-    const trackState = t => ({
-      waiting: 'Waiting', skipped: t.reason, failed: t.reason || 'Failed',
-      downloading: t.total ? `${Math.round(100 * (t.downloaded || 0) / t.total)}%` : 'Starting…',
-      done: join(t.size ? bytes(t.size) : '', t.quality?.label),
-    })[t.status] || t.status;
-    const expanded = new Set();
-    let lastItems = [], lastRunning = 0;
-    window.__downloads = items => {
-      lastItems = items;
-      const running = items.filter(isActive).length;
-      // no bar button: the list opens when a download starts
-      if (running > lastRunning && dlPanel.hidden && $('.pocDlBtn').hidden) toggleDownloads(true);
-      lastRunning = running;
-      dlBadge.hidden = !running;
-      dlBadge.textContent = running;
-      dlList.replaceChildren(...items.map(it => {
-        const row = make('div', `pocDlRow ${it.status}`);
-        row.dataset.id = it.id;
-        const head = row.appendChild(make('div', 'pocDlHead'));
-        const many = it.tracks.length > 1;
-        if (many) {
-          const open = expanded.has(it.id);
-          const arrow = head.appendChild(make('button', open ? 'pocDlArrow open' : 'pocDlArrow'));
-          arrow.innerHTML = icon('M6 3.5 10.5 8 6 12.5');
-          Object.assign(arrow, { title: open ? 'Hide the tracks' : 'Show every track' });
-          arrow.dataset.dl = 'expand';
-        }
-        head.appendChild(make('div', 'pocDlTitle', it.title)).title = it.title;
-        const file = it.tracks.some(t => t.hasFile);
-        if (isActive(it) || file) head.appendChild(make('button', '', isActive(it) ? 'Cancel' : 'Show')).dataset.dl = isActive(it) ? 'cancel' : 'show';
-        const done = it.tracks.filter(t => t.status === 'done'), cur = it.tracks.find(t => t.status === 'downloading');
-        if (isActive(it)) {
-          const progress = row.appendChild(make('progress'));
-          const frac = cur?.total ? (cur.downloaded || 0) / cur.total : 0;
-          if (it.tracks.length && (cur?.total || done.length)) progress.value = (done.length + frac) / it.tracks.length;
-        }
-        const skipped = it.tracks.filter(t => t.status === 'skipped' || t.status === 'failed');
-        const low = done.filter(t => t.quality?.low).length;
-        const size = done.reduce((n, t) => n + (t.size || 0), 0);
-        const detail = row.appendChild(make('div', 'pocDlDetail'));
-        if (it.status === 'queued') detail.textContent = 'Waiting…';
-        else if (it.status === 'downloading') detail.textContent = join(many && cur ? `Track ${it.tracks.indexOf(cur) + 1} of ${it.tracks.length}` : '',
-          cur?.downloaded != null ? (cur.total ? `${bytes(cur.downloaded)} of ${bytes(cur.total)}` : bytes(cur.downloaded)) : 'Starting…',
-          it.speed ? `${bytes(it.speed)}/s` : '', it.eta != null ? eta(it.eta) : '');
-        else if (it.status === 'processing') detail.textContent = 'Finishing…';
-        else if (it.status === 'done') {
-          detail.textContent = join('Done', many ? `${done.length} of ${it.tracks.length} tracks` : '', size ? bytes(size) : '', !many ? done[0]?.quality?.label : '',
-            many && low ? `${low} in low quality` : '', skipped.length ? `${skipped.length} skipped (${[...new Set(skipped.map(t => t.reason))].join(', ')})` : '');
-          if (!many) detail.append(lowBadge(done[0]?.quality));
-        } else detail.textContent = it.status === 'cancelled' ? 'Cancelled' : it.error || 'Failed';
-        if (many && expanded.has(it.id)) {
-          const ol = row.appendChild(make('ol', 'pocDlTracks'));
-          it.tracks.forEach((t, n) => {
-            const li = ol.appendChild(make('li', `pocDlTrack ${t.status}`));
-            li.append(make('span', 'n', n + 1), Object.assign(make('span', 't', t.title), { title: t.title }));
-            const st = li.appendChild(make('span', 's', trackState(t)));
-            st.append(lowBadge(t.quality));
-            if (t.status === 'downloading' && t.total) li.appendChild(make('progress')).value = (t.downloaded || 0) / t.total;
-            if (t.hasFile) Object.assign(li.appendChild(make('button', 'show', 'Show')), { title: 'Show in folder' }).dataset.dl = 'show:' + n;
-          });
-        }
-        return row;
-      }));
-    };
-    // pointerdown: the list is redrawn several times a second, which would
-    // swallow a click whose press and release land on different redraws
-    dlPanel.addEventListener('pointerdown', e => {
-      const b = e.target.closest('[data-dl]');
-      if (!b || e.button !== 0) return;
-      e.preventDefault();
-      const [what, track] = b.dataset.dl.split(':'), id = Number(b.closest('.pocDlRow')?.dataset.id);
-      if (what === 'close') return toggleDownloads(false);
-      if (what === 'expand') { expanded.has(id) ? expanded.delete(id) : expanded.add(id); return window.__downloads(lastItems); }
-      post(['downloads', what, ...(id ? [id] : []), ...(track ? [track] : [])].join(':'));
+    // downloads (shell.js)
+    const dl = window.__scShell.initDownloads({
+      panel: document.querySelector('.pocDownloads'),
+      badge: bar.querySelector('.pocDlBadge'),
+      barBtn: $('.pocDlBtn'),
+      apiGet,
+      getToken: () => document.cookie.split('; ').find(c => c.startsWith('oauth_token='))?.slice(12) || '',
+      getSettings: () => settings,
     });
-    for (const t of ['keydown', 'keypress', 'keyup']) dlPanel.addEventListener(t, e => e.stopPropagation());
-
-    const DL_ICON = '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16"><path d="M8 2.5v8m0 0L4.75 7.25M8 10.5l3.25-3.25M3 13.25h10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    // Every title of an album or playlist up front, from SoundCloud's API (its
-    // playlist answer has the full track only for the first few).
-    const describe = async url => {
-      const o = await apiGet('resolve?url=' + encodeURIComponent(url));
-      const name = t => [t.user?.username, t.title].filter(Boolean).join(' - ');
-      if (o.kind !== 'playlist') return { title: name(o), tracks: [{ id: o.id, title: name(o) }] };
-      const full = new Map(o.tracks.filter(t => t.title).map(t => [t.id, t]));
-      const missing = o.tracks.filter(t => !t.title).map(t => t.id);
-      for (let i = 0; i < missing.length; i += 50) for (const t of await apiGet('tracks?ids=' + missing.slice(i, i + 50).join(','))) full.set(t.id, t);
-      // within an album or playlist, the uploader only for tracks by someone else
-      const own = t => t.user?.id === o.user?.id ? t.title : name(t);
-      return { title: name(o), tracks: o.tracks.map((t, n) => ({ id: t.id, title: full.has(t.id) ? own(full.get(t.id)) : `Track ${n + 1}` })) };
-    };
-    const startDownload = async url => {
-      url = url.split(/[?#]/)[0];
-      toggleDownloads(true);
-      const info = await describe(url).catch(() => ({ title: '', tracks: [] }));
-      const token = settings.downloadUseAccount === false ? '' : document.cookie.split('; ').find(c => c.startsWith('oauth_token='))?.slice(12) || '';
-      post('download:' + JSON.stringify({ url, token, ...info }));
-    };
+    commands.downloads = () => dl.toggle();
+    const DL_ICON = window.__scShell.DL_ICON;
+    const startDownload = url => dl.start(url);
     const addDownloadButtons = () => {
       if (!settings.downloadButton) {
         // switched off: none in the track page's frame either
@@ -851,9 +515,9 @@
         wrap.after(copy);
       }
     };
-    // Note: polls the track page's frame each second (its DOM isn't under
-    // our observer); hook the frame's own MutationObserver if this shows up in CPU.
+    // poll track iframe while visible (DOM sits outside observer)
     setInterval(() => {
+      if (document.hidden) return;
       if (document.querySelector('.webiIframe:not(.sc-hidden)')) addDownloadButtons();
       oledStyle(document.querySelector('.webiIframe')?.contentDocument, settings.theme === 'oled');
     }, 1000);
@@ -945,33 +609,7 @@
       Object.assign(accounts.accounts.find(a => a.id === accounts.current) || {}, mine);
       post('account:me:' + JSON.stringify(mine));
     }
-    const accountRows = (list, rowClass) => {
-      for (const acc of accounts.accounts) {
-        const current = acc.id === accounts.current;
-        const row = list.appendChild(document.createElement('li')).appendChild(Object.assign(document.createElement('a'), { className: rowClass + ' pocAccountRow', href: '#' }));
-        row.append(Object.assign(document.createElement(acc.avatar ? 'img' : 'span'), { className: 'pocAccountAvatar', src: acc.avatar || '' }),
-          Object.assign(document.createElement('span'), { className: 'pocAccountName', textContent: acc.name || 'Signed out' }));
-        if (current) row.append(Object.assign(document.createElement('span'), { className: 'pocAccountCheck', innerHTML: icon('M3.5 8.5l3 3 6-7'), title: 'Current account' }));
-        else if (acc.id !== 'default') {
-          const x = row.appendChild(Object.assign(document.createElement('button'), { className: 'pocAccountRemove', innerHTML: icon('M4.5 4.5l7 7m0-7l-7 7'), title: 'Remove this account and its sign-in from the app' }));
-          x.addEventListener('click', e => {
-            e.preventDefault(); e.stopPropagation();
-            // (WKWebView has no confirm() dialog: a second click confirms)
-            if (!x.classList.contains('confirm')) {
-              x.classList.add('confirm'); x.textContent = 'Remove?';
-              return setTimeout(() => { x.classList.remove('confirm'); x.innerHTML = icon('M4.5 4.5l7 7m0-7l-7 7'); }, 3000);
-            }
-            post('account:remove:' + acc.id);
-            accounts.accounts = accounts.accounts.filter(a => a !== acc);
-            row.parentElement.remove();
-          });
-        }
-        row.addEventListener('click', e => { e.preventDefault(); if (!current) post('account:switch:' + acc.id); });
-      }
-      const add = list.appendChild(document.createElement('li')).appendChild(Object.assign(document.createElement('a'), { className: rowClass + ' pocAccountRow', href: '#' }));
-      add.append(Object.assign(document.createElement('span'), { className: 'pocAccountAvatar pocAccountPlus', textContent: '+' }), Object.assign(document.createElement('span'), { className: 'pocAccountName', textContent: 'Add account' }));
-      add.addEventListener('click', e => { e.preventDefault(); post('account:add'); });
-    };
+    const accountRows = (list, rowClass) => window.__scShell.renderAccountRows(list, rowClass, accounts);
     accountRows(panel.querySelector('.pocAccountsList'), 'pocAccountsItem');
     const mergeMenus = () => {
       const menu = document.querySelector('.headerMenu.profileMenu');
@@ -986,9 +624,6 @@
         a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); viaMoreMenu(sel); });
       }
     };
-    let buttonsQueued = false;
-    // (a timer, not requestAnimationFrame, which waits while the window is hidden)
-    const queueButtons = () => { if (!buttonsQueued) { buttonsQueued = true; setTimeout(() => { buttonsQueued = false; addDownloadButtons(); }, 100); } };
     // SoundCloud places the menu from the avatar's old spot; right-align it to the avatar.
     const alignMenu = () => {
       const dd = document.querySelector('.dropdownMenu:has(.profileMenu)'), btn = document.querySelector('.header__userNavUsernameButton');
@@ -996,18 +631,38 @@
       const left = Math.round(btn.getBoundingClientRect().right - dd.offsetWidth) + 'px';
       if (dd.style.left !== left) dd.style.left = left;
     };
+    let syncQueued = false, menuQueued = false;
+    const queueMenu = () => {
+      if (document.hidden || menuQueued) return;
+      menuQueued = true;
+      requestAnimationFrame(() => {
+        menuQueued = false;
+        if (document.hidden) return;
+        mergeMenus();
+        alignMenu();
+      });
+    };
+    // coalesce DOM mutations while visible
+    const queueSync = () => {
+      if (document.hidden) return;
+      queueMenu();
+      if (syncQueued) return;
+      syncQueued = true;
+      setTimeout(() => {
+        syncQueued = false;
+        if (document.hidden) return;
+        renameArtist();
+        addDownloadButtons();
+        queueFit();
+      }, 100);
+    };
     addEventListener('resize', alignMenu);
-    new MutationObserver(() => { renameArtist(); mergeMenus(); alignMenu(); queueButtons(); queueFit(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) queueSync(); });
+    new MutationObserver(queueSync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     renameArtist();
     queueFit();
 
-    // Download progress from the Rust side, shown over the player bar.
-    window.__downloadStatus = msg => {
-      const t = document.querySelector('.pocToast') || document.body.appendChild(Object.assign(document.createElement('div'), { className: 'pocToast', role: 'status' }));
-      t.textContent = msg;
-      clearTimeout(t.hideTimer);
-      t.hideTimer = setTimeout(() => t.remove(), /…$/.test(msg) ? 60000 : 5000);
-    };
+    window.__scShell.initToast();
   }
   // WebView2 runs this before <html> exists, WebKit before <body>.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

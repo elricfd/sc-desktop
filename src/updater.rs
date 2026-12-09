@@ -47,9 +47,13 @@ fn installed() -> Option<PathBuf> {
     }
 }
 
+fn parse_version(v: &str) -> Vec<u64> {
+    v.split(['.', '-']).map(|n| n.parse::<u64>().unwrap_or(0)).collect()
+}
+
+#[cfg(test)]
 fn newer(tag: &str, current: &str) -> bool {
-    let parse = |v: &str| v.split(['.', '-']).map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
-    parse(tag) > parse(current)
+    parse_version(tag) > parse_version(current)
 }
 
 /// Checks now and every 6 hours, telling the page what happened.
@@ -80,16 +84,19 @@ fn get(url: &str) -> Result<ureq::Body, String> {
 fn check(dir: &Path, target: &Path) -> Result<Option<(String, PathBuf)>, String> {
     let feed = std::env::var("UPDATE_FEED").unwrap_or_else(|_| FEED.into()); // for tests
     let releases: serde_json::Value = serde_json::from_str(&get(&feed)?.read_to_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    let current = env!("CARGO_PKG_VERSION");
+    let current = parse_version(env!("CARGO_PKG_VERSION"));
     let best = releases
         .as_array()
         .into_iter()
         .flatten()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
-        .filter_map(|r| Some((r["tag_name"].as_str()?.strip_prefix(TAG)?, r)))
-        .filter(|(v, _)| newer(v, current))
-        .max_by(|a, b| if newer(a.0, b.0) { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Less });
-    let Some((version, release)) = best else { return Ok(None) };
+        .filter_map(|r| {
+            let v = r["tag_name"].as_str()?.strip_prefix(TAG)?;
+            let parsed = parse_version(v);
+            (parsed > current).then_some((v, parsed, r))
+        })
+        .max_by(|a, b| a.1.cmp(&b.1));
+    let Some((version, _, release)) = best else { return Ok(None) };
     let want = asset_name();
     let Some(url) = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(&want))).and_then(|a| a["browser_download_url"].as_str()) else {
         return Err(format!("release {version} has no {want}"));
