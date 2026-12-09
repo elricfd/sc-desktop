@@ -1017,6 +1017,7 @@ fn build_tab(
             let _ = ipc.send_event(Ev::Ipc(id, req.body().clone()));
         })
         .with_devtools(cfg!(any(debug_assertions, feature = "devtools")))
+        .with_back_forward_navigation_gestures(!custom)
         .with_autoplay(true);
     if !custom {
         // UI=web: poll now-playing from SoundCloud's DOM and overlay our bar/settings

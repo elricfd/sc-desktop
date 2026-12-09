@@ -11,6 +11,7 @@
 <style>
   /* Only what SoundCloud's CSS doesn't cover for our markup. */
   body { margin: 0; }
+  html, body { overscroll-behavior-x: none; }
   /* An app, not a document: drags don't highlight the page; fields still select. */
   body { -webkit-user-select: none; user-select: none; }
   input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
@@ -2683,9 +2684,17 @@
   }
 
   const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+  let playSeq = 0, trackLoading = false, trackDur = 0;
 
   async function play(i, startFraction = 0) {
     if (i < 0 || i >= queue.length) return;
+    const seq = ++playSeq;
+    // tear down previous stream immediately so stale currentTime/duration never flashes on new track
+    trackLoading = true;
+    seekPending = null;
+    if (hls) { hls.destroy(); hls = null; }
+    audio.release();
+    audio.pause();
     // The track we leave goes back to an unplayed waveform, as on SoundCloud.
     const left = order[pos];
     if (left !== undefined && left !== i) drawWave(queue[left], left, 0);
@@ -2693,9 +2702,18 @@
     let t = queue[i];
     upNext = upNext.filter(x => x.id !== t.id);
     if (!ctxIds.has(t.id)) playingCtx = null;
-    if (!t.media) t = queue[i] = (await api('/tracks', { ids: t.id }))[0];
+    const estMs = t.full_duration || t.duration || 0;
+    trackDur = estMs / 1000;
+    setProgress(startFraction);
+    $('passed').textContent = fmt(startFraction * estMs);
+    $('dur').textContent = fmt(estMs);
+    drawWave(t, i, startFraction);
     showBadge(t);
     renderQueue();
+    if (!t.media) {
+      t = queue[i] = (await api('/tracks', { ids: t.id }))[0];
+      if (seq !== playSeq) return;
+    }
     // Encrypted streams: FairPlay (cbc) in WKWebView, PlayReady (ctr) in WebView2,
     // whose Widevine SoundCloud's licence server refuses (403). Linux plays
     // Widevine (ctr) in Rust, so only for tracks without a clear stream.
@@ -2711,9 +2729,11 @@
     // the preview rather than nothing, as soundcloud.com's own player does.
     const preview = t.media.transcodings.filter(x => x.snipped);
     const pick = playable(full) || playable(preview);
-    if (!pick) return status(`No playable stream for “${t.title}”`);
+    if (!pick) { trackLoading = false; return status(`No playable stream for “${t.title}”`); }
+    trackDur = pick.snipped ? 30 : (t.full_duration || t.duration || 0) / 1000;
     if (pick.snipped) window.__downloadStatus?.('Go+ preview — a Go+ account plays the full track');
     const stream = await api(pick.url, { track_authorization: t.track_authorization });
+    if (seq !== playSeq) return;
     if (hls) { hls.destroy(); hls = null; }
     audio.release();
     // A snipped stream is 30 seconds of a track that exists in full elsewhere:
@@ -2730,12 +2750,14 @@
     }
     log(`play ${t.id} via ${pick.format.protocol}${pick.snipped ? ' (Go+ preview)' : ''}`);
     const drm = pick.format.protocol === encrypted;
+    const isHls = !(isLinux && drm) && pick.format.protocol !== 'progressive';
     if (isLinux && drm) {
       audio.playNative(stream);
     } else if (pick.format.protocol === 'progressive') {
       audio.src = stream.url;
     } else {
       hls = new Hls({
+        startPosition: startFraction && trackDur ? startFraction * trackDur : 0,
         // cap MSE buffers (defaults: backBufferLength=Infinity, maxBufferSize=60 MB)
         backBufferLength: 15,
         maxBufferLength: 15,
@@ -2770,7 +2792,7 @@
       hls.loadSource(stream.url);
       hls.attachMedia(audioEl);
     }
-    if (startFraction) audio.addEventListener('loadedmetadata', () => seekTo(startFraction), { once: true });
+    if (startFraction && !isHls) audio.addEventListener('loadedmetadata', () => seekTo(startFraction), { once: true });
     audio.play().catch(e => log('play() rejected: ' + e.message));
   }
   const step = d => {
@@ -2944,27 +2966,32 @@
 
   audio.addEventListener('seeked', () => { seekPending = null; report(); });
   function paintPosition() {
-    if (!audio.duration || dragging) return;
-    const t = seekPending ?? audio.currentTime;
-    setProgress(t / audio.duration);
-    const passed = fmt(t * 1000), dur = fmt(audio.duration * 1000);
+    if (trackLoading || dragging) return;
+    const rawDur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    // MSE can briefly report only first buffered segment as duration before manifest settles
+    const durSec = rawDur && (!trackDur || rawDur >= trackDur * 0.5) ? rawDur : (trackDur || rawDur);
+    if (!durSec) return;
+    const t = Math.min(durSec, seekPending ?? audio.currentTime);
+    const frac = t / durSec;
+    setProgress(frac);
+    const passed = fmt(t * 1000), dur = fmt(durSec * 1000);
     if ($('passed').textContent !== passed) $('passed').textContent = passed;
     if ($('dur').textContent !== dur) $('dur').textContent = dur;
     const i = order[pos];
-    if (document.querySelector('.soundList__item')) drawWave(queue[i], i, t / audio.duration);
+    if (document.querySelector('.soundList__item')) drawWave(queue[i], i, frac);
     // a playlist page's hero shows the playing track's waveform, when it is one of the playlist's
     const hero = document.querySelector('canvas[data-hero]');
     const mine = hero && queue[i] && hero.dataset.ids.split(',').includes(String(queue[i].id));
     // as SoundCloud: the track count until one of its tracks plays, then that track's waveform
     hero?.closest('.fullHero')?.classList.toggle('m-showTracksSummary', !mine);
     if (mine) {
-      drawWave(queue[i], i, t / audio.duration, hero);
+      drawWave(queue[i], i, frac, hero);
       if ($('setWaveAt').textContent !== passed) $('setWaveAt').textContent = passed;
       if ($('setWaveDur').textContent !== dur) $('setWaveDur').textContent = dur;
     }
     const th = document.querySelector('canvas[data-track-hero]');
     if (th && queue[i] && String(queue[i].id) === th.dataset.trackId) {
-      drawWave(queue[i], i, t / audio.duration, th);
+      drawWave(queue[i], i, frac, th);
       if ($('trackWaveAt')?.textContent !== passed) $('trackWaveAt').textContent = passed;
       if ($('trackWaveDur')?.textContent !== dur) $('trackWaveDur').textContent = dur;
       const inp = $('trackCommentInput');
@@ -2975,12 +3002,13 @@
   // waveform in visible jumps; SoundCloud repaints every frame while playing.
   let frame = 0;
   const tick = () => { frame = audio.paused ? 0 : requestAnimationFrame(tick); paintPosition(); };
-  audio.addEventListener('playing', () => { if (!frame) frame = requestAnimationFrame(tick); });
+  audio.addEventListener('playing', () => { trackLoading = false; if (!frame) frame = requestAnimationFrame(tick); });
   audio.addEventListener('timeupdate', paintPosition);
   audio.addEventListener('play', () => { paintPlayState(); markPlaying(); report(); });
   audio.addEventListener('pause', () => { paintPlayState(); markPlaying(); report(); });
   audio.addEventListener('ended', () => repeat === 'one' ? (audio.currentTime = 0, audio.play()) : step(1));
   audio.addEventListener('error', () => {
+    trackLoading = false;
     if (audio.failover()) return log('full track failed — playing the preview');
     log(`audio error ${audio.error?.code} ${audio.error?.message}`);
   });
@@ -3084,6 +3112,32 @@
   $('fwdBtn').onclick = () => walk(1);
   // Mouse back/forward buttons walk our list too (the page has no history of its own).
   window.addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); walk(e.button === 3 ? -1 : 1); } });
+  // two-finger trackpad horizontal swipe back/forward (momentum-locked to 1 nav per flick)
+  {
+    let swipeX = 0, swipeLocked = false, swipeTimer = 0;
+    const canScrollX = (el, dx) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth <= n.clientWidth + 1) continue;
+        const ox = getComputedStyle(n).overflowX;
+        if (ox !== 'auto' && ox !== 'scroll') continue;
+        if (dx < 0 ? n.scrollLeft > 0 : n.scrollLeft + n.clientWidth < n.scrollWidth - 1) return true;
+      }
+      return false;
+    };
+    window.addEventListener('wheel', e => {
+      if (e.ctrlKey || !e.deltaX || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      clearTimeout(swipeTimer);
+      swipeTimer = setTimeout(() => { swipeX = 0; swipeLocked = false; }, 180);
+      if (swipeLocked || canScrollX(e.target, e.deltaX)) return;
+      swipeX += e.deltaX;
+      if (Math.abs(swipeX) >= 80) {
+        const dir = swipeX < 0 ? -1 : 1;
+        swipeX = 0;
+        swipeLocked = true;
+        walk(dir);
+      }
+    }, { passive: true });
+  }
   $('refreshBtn').onclick = () => route();
 
   // Title bar: drag the window from empty space, double-click to zoom.
