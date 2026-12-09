@@ -792,6 +792,8 @@
     paintIcons(); paintPlayState(); paintVolume();
     window.ipc?.postMessage('styles:' + JSON.stringify({ version, css: text, icons }));
     log(`collected ${css.size} style blocks (${Math.round(text.length / 1024)} KB) and ${Object.keys(icons).length}/${Object.keys(ICON_SOURCES).length} icons`);
+    // renderer keeps the 11 pages' memory until reload; skip while playing (next launch frees it)
+    if (audio.paused) window.ipc?.postMessage('reload:' + pathNow());
   }
 
   async function api(path, params = {}, retry = true, method = 'GET', body) {

@@ -676,9 +676,11 @@ fn main() -> wry::Result<()> {
                     // chrome.js after a load: the settings saved since the launch, and the tabs
                     reply(&tabs, format!("window.__chromeState && window.__chromeState({}, {})", load_settings(), lastfm::status()));
                     send_tabs(&tabs);
-                } else if body == "reload" {
-                    // signed in or out in an embedded SoundCloud page: start over with that session
-                    let _ = proxy.send_event(Ev::LoadTab(from, HOME.into()));
+                } else if body == "reload" || body.starts_with("reload:") {
+                    // signed in or out in an embedded SoundCloud page: start over with that session;
+                    // reload:<path> after a harvest: same page, without the harvest's memory
+                    let path = body.strip_prefix("reload:").unwrap_or("");
+                    let _ = proxy.send_event(Ev::LoadTab(from, format!("{HOME}/{path}")));
                 } else if body == "drag" {
                     let _ = window.drag_window();
                 } else if body == "zoom" {
