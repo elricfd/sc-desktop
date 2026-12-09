@@ -845,7 +845,7 @@
 
   const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const isDrm = t => !!t.media?.transcodings.some(x => x.format.protocol.includes('encrypted'));
-  const art = (t, size) => (t.artwork_url || t.user?.avatar_url || '').replace('-large.', `-${size}.`);
+  const art = (t, size) => (t?.artwork_url || t?.tracks?.find(x => x?.artwork_url)?.artwork_url || t?.user?.avatar_url || '').replace('-large.', `-${size}.`);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const status = m => log(m);
 
@@ -1585,6 +1585,8 @@
     const heartSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
     const sortSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg>';
 
+    const vBadge = (v, sz = 14) => v ? `<span class="verifiedBadge" style="width:${sz}px;height:${sz}px;flex:none;vertical-align:-2px">${icon('verified')}</span>` : '';
+
     $('content').innerHTML = `<div class="pocTrack">
       <section class="pocTrackHero" data-track-hero-id="${t.id}">
         <div class="pocTrackHero__bg" id="trackHeroBg"></div>
@@ -1594,7 +1596,7 @@
             <div class="pocTrackHero__titles">
               <h1 class="pocTrackHero__title">${esc(t.title)}</h1>
               <div class="pocTrackHero__meta">
-                ${link(u.permalink || '', '', esc(u.username || '') + (u.verified ? ` <span style="display:inline-block;width:13px;height:13px;vertical-align:-2px">${icon('verified')}</span>` : ''))}
+                ${link(u.permalink || '', '', esc(u.username || '') + vBadge(u.verified, 13))}
                 ${t.genre ? `<span>·</span>${link('tags/' + encodeURIComponent(t.genre.toLowerCase()), '', esc(t.genre))}` : ''}
                 ${t.created_at ? `<span>·</span><span>${ago(t.created_at)}</span>` : ''}
               </div>
@@ -1643,7 +1645,7 @@
             <div class="pocTrackArtist">
               ${link(u.permalink || '', 'pocTrackArtist__av', '', u.username || '')}
               <div style="min-width:0;flex:1">
-                ${link(u.permalink || '', 'pocTrackArtist__name', esc(u.username || '') + (u.verified ? `<span style="width:14px;height:14px;display:inline-block">${icon('verified')}</span>` : ''))}
+                ${link(u.permalink || '', 'pocTrackArtist__name', esc(u.username || '') + vBadge(u.verified, 14))}
                 <div class="pocTrackArtist__sub" id="trackArtistSub">${u.followers_count != null ? `${kfmt(u.followers_count)} followers` : ''}${u.track_count != null ? ` · ${u.track_count.toLocaleString()} tracks` : ''}</div>
               </div>
             </div>
@@ -1841,7 +1843,6 @@
           `<span class="pocTrackLikers__avs">${lk.slice(0, 3).map(x => `<span style="background-image:url(${esc((x.avatar_url || '').replace('-large.', '-t50x50.'))})"></span>`).join('')}</span>
            <span><b>${esc(lk[0].username || '')}</b>${others > 0 ? ` and ${kfmt(others)} others` : ''} like this track.</span>`);
       }
-      const vBadge = v => v ? `<span style="width:12px;height:12px;display:inline-block;flex:none">${icon('verified')}</span>` : '';
       const rel = (related.collection || []).slice(0, 3);
       if (rel.length) {
         const relPairs = addTracks(rel, true);
@@ -1854,7 +1855,7 @@
           li.innerHTML = `<div class="pocTrackRel__art" style="background-image:url(${esc(art(x, 't120x120'))})"><button type="button" class="pocTrackRel__play" title="Play"><span class="pocPlayIcon">${icon('tilePlay')}</span></button></div>
             <div class="pocTrackRel__meta">
               ${link(trackPath(x), 'pocTrackRel__title', esc(x.title), x.title)}
-              ${link(x.user?.permalink || '', 'pocTrackRel__user', `<span style="overflow:hidden;text-overflow:ellipsis">${esc(x.user?.username || '')}</span>${vBadge(x.user?.verified)}`)}
+              ${link(x.user?.permalink || '', 'pocTrackRel__user', `<span style="overflow:hidden;text-overflow:ellipsis">${esc(x.user?.username || '')}</span>${vBadge(x.user?.verified, 13)}`)}
             </div>`;
           li.querySelector('.pocTrackRel__art').onclick = () => toggleOrPlay(i);
           return li;
@@ -1865,21 +1866,22 @@
       if (pls.length) {
         $('trackPlaylists').innerHTML = `<div class="pocTrackRelHead"><h2 class="pocTrackLabel" style="margin:0">In playlists</h2>${link(p + '/sets', '', 'See all')}</div>
           <div class="pocTrackGrid">${pls.map(pl => link(trackPath(pl), 'pocTrackTile',
-            `<div class="pocTrackTile__art" style="background-image:url(${esc(art(pl, 't200x200') || art(pl.tracks?.[0] || {}, 't200x200'))})"></div>
+            `<div class="pocTrackTile__art" style="background-image:url(${esc(art(pl, 't200x200'))})"></div>
              <div class="pocTrackTile__title">${esc(pl.title)}</div>
              <div class="pocTrackTile__user">${esc(pl.user?.username || '')}</div>`, pl.title)).join('')}</div>`;
       }
       const albs = (albums.collection || []).slice(0, 3);
       if (albs.length) {
+        const albumArt = al => (al.artwork_url || al.tracks?.find(x => x?.artwork_url)?.artwork_url || t.artwork_url || al.user?.avatar_url || '').replace('-large.', '-t120x120.');
         $('trackAlbums').innerHTML = `<div class="pocTrackRelHead"><h2 class="pocTrackLabel" style="margin:0">In albums</h2>${link(p + '/albums', '', 'See all')}</div>
           <ul class="pocTrackRel">${albs.map(al => `<li class="pocTrackRel__item">
             ${link(trackPath(al), 'pocTrackRel__art', '', al.title)}
             <div class="pocTrackRel__meta">
               ${link(trackPath(al), 'pocTrackRel__title', esc(al.title), al.title)}
-              ${link(al.user?.permalink || '', 'pocTrackRel__user', `<span style="overflow:hidden;text-overflow:ellipsis">${esc(al.user?.username || '')}</span>${vBadge(al.user?.verified)}`)}
+              ${link(al.user?.permalink || '', 'pocTrackRel__user', `<span style="overflow:hidden;text-overflow:ellipsis">${esc(al.user?.username || '')}</span>${vBadge(al.user?.verified, 13)}`)}
             </div></li>`).join('')}</ul>`;
         $('trackAlbums').querySelectorAll('.pocTrackRel__art').forEach((el, idx) => {
-          const img = art(albs[idx], 't120x120') || art(albs[idx]?.tracks?.[0] || {}, 't120x120');
+          const img = albumArt(albs[idx]);
           if (img) el.style.backgroundImage = `url(${img})`;
         });
       }
