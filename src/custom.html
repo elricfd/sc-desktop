@@ -3193,6 +3193,7 @@
   const toggleSettings = force => $('settings').classList.toggle('visible', force);
 
   // downloads (shell.js)
+  let startDownload = () => {};
   {
     $('dlInstall').textContent = isWin ? 'winget install yt-dlp' : isLinux ? 'from your package manager, or pip install yt-dlp' : 'brew install yt-dlp';
     const dl = window.__scShell.initDownloads({
@@ -3203,6 +3204,7 @@
       getToken: () => token,
       getSettings: () => settings,
     });
+    startDownload = url => dl.start(url);
     $('dlBtn').onclick = () => dl.toggle();
     const addDownloadButtons = () => {
       if (!settings.downloadButton || document.hidden) return;
