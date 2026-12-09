@@ -173,6 +173,126 @@
   /* SoundCloud pins the search heading under its own header; ours sits lower. */
   .l-search .l-fixed-top { position: static !important; }
   #app > .l-container.l-content { padding-top: 80px; }
+
+  /* track page: matches soundcloud.com /n/ layout without mounting Next.js iframe */
+  .pocTrack { max-width: 1240px; margin: 0 auto; padding: 20px 24px 36px; box-sizing: border-box; }
+  .pocTrackHero { position: relative; overflow: hidden; border-radius: 16px; padding: 26px 28px; display: grid; grid-template-columns: minmax(0, 1fr) 304px; gap: 28px; color: #fff; background: linear-gradient(135deg, #525252 0%, #2a2a2a 100%); }
+  .pocTrackHero__bg { position: absolute; inset: 0; background: inherit; }
+  .pocTrackHero__bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(0,0,0,.24) 0%, rgba(0,0,0,.44) 100%); }
+  .pocTrackHero__left { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .pocTrackHero__head { display: flex; align-items: flex-start; gap: 16px; }
+  .pocTrackHero__play { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 0; background: rgba(255,255,255,.18); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(8px); transition: background .15s, transform .1s; padding: 0; }
+  .pocTrackHero__play:hover { background: rgba(255,255,255,.28); }
+  .pocTrackHero__play:active { transform: scale(.96); }
+  .pocTrackHero__play svg { width: 26px; height: 26px; display: block; fill: currentColor; }
+  .pocTrackHero__titles { min-width: 0; flex: 1; padding-top: 2px; }
+  .pocTrackHero__title { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; color: #fff; letter-spacing: -.015em; word-break: break-word; }
+  .pocTrackHero__meta { margin-top: 6px; font-size: 13px; color: rgba(255,255,255,.82); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pocTrackHero__meta a { color: rgba(255,255,255,.92); text-decoration: none; font-weight: 500; }
+  .pocTrackHero__meta a:hover { text-decoration: underline; }
+  .pocTrackHero__wave { position: relative; margin: 22px 0 12px; padding-bottom: 30px; }
+  .pocTrackHero__wave canvas { width: 100%; height: 92px; display: block; cursor: pointer; }
+  .pocTrackHero__time, .pocTrackHero__dur { position: absolute; right: 0; font-size: 11px; line-height: 14px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .pocTrackHero__time { top: 48px; color: #fff; font-weight: 600; }
+  .pocTrackHero__dur { top: 72px; color: rgba(255,255,255,.78); }
+  .pocTrackHero__markers { position: relative; height: 22px; margin-top: -12px; }
+  .pocTrackHero__dot { position: absolute; top: 0; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.45); background: #333 center/cover; padding: 0; cursor: pointer; transition: transform .12s, z-index 0s; }
+  .pocTrackHero__dot:hover, .pocTrackHero__dot.active { transform: translateX(-50%) scale(1.25); z-index: 4; border-color: #fff; }
+  .pocTrackHero__pop { position: absolute; top: 24px; transform: translateX(-50%); max-width: min(440px, 92%); padding: 5px 10px; border-radius: 6px; background: rgba(12,12,12,.92); color: #fff; font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 14px rgba(0,0,0,.45); z-index: 5; display: none; }
+  .pocTrackHero__pop.show { display: block; }
+  .pocTrackHero__pop b { margin-right: 6px; }
+  .pocTrackHero__pop button { border: 0; background: none; color: rgba(255,255,255,.72); font: 600 11px/1 inherit; cursor: pointer; padding: 0 0 0 8px; }
+  .pocTrackHero__pop button:hover { color: #fff; }
+  .pocTrackHero__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pocTrackPill, .pocTrackCircle { height: 36px; border-radius: 999px; border: 0; background: rgba(255,255,255,.15); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(6px); transition: background .15s; }
+  .pocTrackPill { padding: 0 14px; gap: 7px; font-size: 13px; font-weight: 600; }
+  .pocTrackCircle { width: 36px; padding: 0; flex: none; }
+  .pocTrackPill:hover, .pocTrackCircle:hover { background: rgba(255,255,255,.24); }
+  .pocTrackPill svg, .pocTrackCircle svg { width: 16px; height: 16px; display: block; }
+  .pocTrackPill svg:not([fill="none"]), .pocTrackCircle svg:not([fill="none"]) { fill: currentColor; }
+  .pocTrackPill.sc-button-selected, .pocTrackCircle.sc-button-selected { color: #ff5500; }
+  .pocTrackPill.sc-button-selected .pocTrackCount { color: #fff; }
+  .pocTrackCompose { flex: 1; min-width: 180px; height: 36px; border-radius: 999px; background: rgba(0,0,0,.32); display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box; }
+  .pocTrackCompose__av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #444 center/cover; }
+  .pocTrackCompose input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #fff; font-size: 13px; }
+  .pocTrackCompose input::placeholder { color: rgba(255,255,255,.68); }
+  .pocTrackCompose button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: rgba(255,255,255,.78); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .pocTrackCompose button:hover { color: #fff; background: rgba(255,255,255,.12); }
+  .pocTrackHero__art { position: relative; z-index: 1; width: 304px; height: 304px; border-radius: 12px; background: rgba(0,0,0,.28) center/cover no-repeat; box-shadow: 0 8px 24px rgba(0,0,0,.32); }
+  .pocTrackBody { display: grid; grid-template-columns: minmax(0, 1fr) 304px; gap: 28px; margin-top: 24px; align-items: start; }
+  .pocTrackLabel { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--secondary-color, #999); }
+  .pocTrackDesc { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--primary-color, #e5e5e5); white-space: pre-wrap; word-break: break-word; }
+  .pocTrackDesc.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .pocTrackMoreBtn { border: 0; background: none; padding: 0; margin: -6px 0 12px; color: var(--secondary-color, #999); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pocTrackTags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+  .pocTrackTag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: rgba(255,255,255,.08); color: var(--primary-color, #ddd); text-decoration: none; }
+  .pocTrackTag:hover { background: rgba(255,255,255,.14); }
+  .pocTrackCommentsHead { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
+  .pocTrackSort { border: 0; background: transparent; color: var(--primary-color, #ddd); font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; }
+  .pocTrackSort:hover { background: rgba(255,255,255,.08); }
+  .pocTrackComments { list-style: none; margin: 0; padding: 0; }
+  .pocTrackComment { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.06); content-visibility: auto; contain-intrinsic-size: auto 76px; }
+  .pocTrackComment__av { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #333 center/cover; display: block; }
+  .pocTrackComment__body { flex: 1; min-width: 0; }
+  .pocTrackComment__meta { font-size: 13px; color: var(--secondary-color, #999); display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .pocTrackComment__meta a { color: var(--primary-color, #fff); font-weight: 600; text-decoration: none; }
+  .pocTrackComment__meta a:hover { text-decoration: underline; }
+  .pocTrackTs { border: 0; border-radius: 4px; padding: 1px 6px; background: rgba(110,150,255,.16); color: #8ab4ff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pocTrackTs:hover { background: rgba(110,150,255,.28); }
+  .pocTrackComment__text { margin: 4px 0 6px; font-size: 14px; line-height: 1.45; color: var(--primary-color, #e5e5e5); white-space: pre-wrap; word-break: break-word; }
+  .pocTrackComment__reply { border: 0; background: none; padding: 0; color: var(--secondary-color, #999); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .pocTrackComment__reply:hover { color: var(--primary-color, #fff); }
+  .pocTrackComment__like { flex: none; border: 0; background: none; color: var(--secondary-color, #888); cursor: pointer; padding: 4px; margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+  .pocTrackComment__like:hover, .pocTrackComment__like.liked { color: #ff5500; }
+  .pocTrackCard { border-radius: 12px; padding: 16px; background: rgba(255,255,255,.05); }
+  .pocTrackArtist { display: flex; align-items: center; gap: 12px; }
+  .pocTrackArtist__av { flex: none; width: 54px; height: 54px; border-radius: 50%; background: #333 center/cover; display: block; }
+  .pocTrackArtist__name { font-size: 15px; font-weight: 700; color: var(--primary-color, #fff); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .pocTrackArtist__name:hover { text-decoration: underline; }
+  .pocTrackArtist__sub { margin-top: 3px; font-size: 12px; color: var(--secondary-color, #999); }
+  .pocTrackArtistBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .pocTrackFollow, .pocTrackMsg { height: 34px; border-radius: 999px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+  .pocTrackFollow { border: 0; background: #fff; color: #111; }
+  .pocTrackFollow:hover { opacity: .9; }
+  .pocTrackFollow.sc-button-selected { background: transparent; color: var(--primary-color, #fff); border: 1px solid rgba(255,255,255,.25); }
+  .pocTrackMsg { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: var(--primary-color, #fff); }
+  .pocTrackMsg:hover { background: rgba(255,255,255,.12); }
+  .pocTrackStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .pocTrackStat { border-radius: 10px; padding: 14px 8px; text-align: center; background: rgba(255,255,255,.05); text-decoration: none; color: inherit; display: block; }
+  a.pocTrackStat:hover { background: rgba(255,255,255,.09); }
+  .pocTrackStat__val { font-size: 17px; font-weight: 700; color: var(--primary-color, #fff); line-height: 1.2; }
+  .pocTrackStat__lbl { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--secondary-color, #999); }
+  .pocTrackLikers { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--secondary-color, #aaa); text-decoration: none; }
+  .pocTrackLikers:hover { color: var(--primary-color, #fff); }
+  .pocTrackLikers__avs { display: flex; align-items: center; }
+  .pocTrackLikers__avs span { width: 26px; height: 26px; border-radius: 50%; background: #333 center/cover; border: 2px solid var(--surface-color, #121212); margin-left: -7px; }
+  .pocTrackLikers__avs span:first-child { margin-left: 0; }
+  .pocTrackRelHead { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 10px; }
+  .pocTrackRelHead a { font-size: 12px; color: var(--secondary-color, #999); text-decoration: none; }
+  .pocTrackRelHead a:hover { color: var(--primary-color, #fff); }
+  .pocTrackRel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .pocTrackRel__item { display: flex; gap: 10px; align-items: center; }
+  .pocTrackRel__art { position: relative; flex: none; width: 48px; height: 48px; border-radius: 6px; background: #333 center/cover; cursor: pointer; overflow: hidden; }
+  .pocTrackRel__play { position: absolute; inset: 0; border: 0; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; opacity: 0; cursor: pointer; transition: opacity .12s; padding: 0; }
+  .pocTrackRel__art:hover .pocTrackRel__play, .pocTrackRel__item.m-playing .pocTrackRel__play { opacity: 1; }
+  .pocTrackRel__play svg { width: 18px; height: 18px; fill: currentColor; }
+  .pocTrackRel__meta { flex: 1; min-width: 0; }
+  .pocTrackRel__user { display: block; font-size: 12px; color: var(--secondary-color, #999); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pocTrackRel__title { display: block; font-size: 13px; font-weight: 600; color: var(--primary-color, #fff); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pocTrackRel__title:hover, .pocTrackRel__user:hover { text-decoration: underline; }
+  .pocTrackRel__counts { font-size: 11px; color: var(--secondary-color, #888); margin-top: 2px; }
+  body.theme-light .pocTrackTag { background: rgba(0,0,0,.06); color: #333; }
+  body.theme-light .pocTrackComment { border-bottom-color: rgba(0,0,0,.08); }
+  body.theme-light .pocTrackCard, body.theme-light .pocTrackStat { background: rgba(0,0,0,.04); }
+  body.theme-light .pocTrackFollow { background: #111; color: #fff; }
+  body.theme-light .pocTrackFollow.sc-button-selected { background: transparent; color: #111; border-color: rgba(0,0,0,.22); }
+  body.theme-light .pocTrackMsg { border-color: rgba(0,0,0,.18); background: transparent; color: #111; }
+  body.theme-light .pocTrackTs { background: rgba(50,100,230,.1); color: #2b5bd7; }
+  @media (max-width: 900px) {
+    .pocTrackHero { grid-template-columns: 1fr; }
+    .pocTrackHero__art { width: 200px; height: 200px; order: -1; }
+    .pocTrackBody { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body class="theme-dark">
@@ -1444,44 +1564,296 @@
     const t = await api('/resolve', { url: 'https://soundcloud.com/' + p });
     if (token !== viewToken) return;
     if (t.kind !== 'track') throw new Error('Not a track: ' + path);
-    const [related, comments] = await Promise.all([
-      api(`/tracks/${t.id}/related`, { limit: 20 }).catch(() => ({ collection: [] })),
-      api(`/tracks/${t.id}/comments`, { limit: 20, linked_partitioning: 1 }).catch(() => ({ collection: [] })),
-    ]);
-    if (token !== viewToken) return;
-    const tags = [t.genre, ...(t.tag_list || '').match(/"[^"]+"|\S+/g) || []].map(s => s?.replace(/^"|"$/g, '')).filter(Boolean).slice(0, 10);
+    const u = t.user || {};
+    const cover = art(t, 't500x500');
+    const pairs = addTracks([t]);
+    const trackIdx = pairs[0][1];
+    const kfmt = n => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'K' : n >= 1e3 ? (n / 1e3).toFixed(2).replace(/\.?0+$/, '') + 'K' : String(n); };
+    const statFmt = n => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'K' : n.toLocaleString(); };
+    const liked = likedIds.has(t.id), reposted = repostedIds.has(t.id), following = followingIds.has(u.id), own = u.id === me?.id;
+    const rawTags = [...(t.tag_list || '').matchAll(/"([^"]+)"|(\S+)/g)].map(m => (m[1] || m[2] || '').replace(/^#+/, '').trim()).filter(Boolean);
+    const tags = [t.genre, ...rawTags].filter((v, i, a) => v && a.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i).slice(0, 12);
     const desc = (t.description || '').trim();
-    const commentRows = (comments.collection || []).map(c => {
-      const u = c.user || {};
-      const ts = c.timestamp != null ? `<button type="button" class="sc-button-nostyle sc-text-secondary sc-text-captions" data-seek-ms="${Math.max(0, c.timestamp)}" style="cursor:pointer;margin-left:6px">at ${fmt(c.timestamp)}</button>` : '';
-      return `<li class="commentsList__item sc-py-1x sc-border-light-bottom" style="display:flex;gap:10px;align-items:flex-start">
-        <span class="sc-artwork" style="flex:none;width:32px;height:32px;border-radius:50%;background-image:url(${esc(u.avatar_url || '')});background-size:cover"></span>
-        <div style="flex:1;min-width:0">
-          <div class="sc-text-captions sc-text-secondary">${u.permalink ? link(u.permalink, 'sc-link-primary', esc(u.username || '')) : esc(u.username || '')}${ts}<span style="float:right">${c.created_at ? ago(c.created_at) : ''}</span></div>
-          <div class="sc-text-body sc-text-primary sc-mt-0.5x" style="white-space:pre-wrap;word-break:break-word">${esc(c.body || '')}</div>
-        </div></li>`;
-    }).join('');
-    $('content').innerHTML = `<div class="l-fluid-fixed sc-px-2x sc-pt-2x">
-      <ul class="soundList sc-list-nostyle" id="plist"></ul>
-      ${desc || tags.length ? `<div class="sc-mt-2x sc-mb-3x sc-p-2x sc-border-light-bottom">
-        ${desc ? `<p class="sc-text-body sc-text-primary" style="white-space:pre-wrap;word-break:break-word;margin:0 0 8px">${esc(desc)}</p>` : ''}
-        ${tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${tags.map(g => `<span class="sc-tag sc-tag-small"># ${esc(g)}</span>`).join('')}</div>` : ''}
-      </div>` : ''}
-      ${commentRows ? `<h2 class="sc-text-h3 sc-text-primary sc-mt-3x sc-mb-1x">Comments (${t.comment_count ?? comments.collection.length})</h2><ul class="commentsList sc-list-nostyle sc-mb-3x" id="clist">${commentRows}</ul>` : ''}
-      <h2 class="sc-text-h3 sc-text-primary sc-mt-3x sc-mb-2x">Related tracks</h2>
-      <ul class="soundList sc-list-nostyle" id="rlist"></ul>
+    const isCur = current()?.id === t.id;
+    const initAt = isCur && audio.duration ? fmt(audio.currentTime * 1000) : '0:00';
+    const dur = fmt(t.full_duration || t.duration || 0);
+    const sendSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg>';
+    const heartSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+    const sortSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h12M4 8h8M6 12h4"/></svg>';
+
+    $('content').innerHTML = `<div class="pocTrack">
+      <section class="pocTrackHero" data-track-hero-id="${t.id}">
+        <div class="pocTrackHero__bg" id="trackHeroBg"></div>
+        <div class="pocTrackHero__left">
+          <div class="pocTrackHero__head">
+            <button type="button" class="pocTrackHero__play" id="trackHeroPlay" title="Play" aria-label="Play"><span class="pocPlayIcon" data-kind="soundPlay">${icon('soundPlay')}</span></button>
+            <div class="pocTrackHero__titles">
+              <h1 class="pocTrackHero__title">${esc(t.title)}</h1>
+              <div class="pocTrackHero__meta">
+                ${link(u.permalink || '', '', esc(u.username || '') + (u.verified ? ` <span style="display:inline-block;width:13px;height:13px;vertical-align:-2px">${icon('verified')}</span>` : ''))}
+                ${t.genre ? `<span>·</span>${link('tags/' + encodeURIComponent(t.genre.toLowerCase()), '', esc(t.genre))}` : ''}
+                ${t.created_at ? `<span>·</span><span>${ago(t.created_at)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="pocTrackHero__wave">
+            <canvas data-track-hero data-track-id="${t.id}" data-i="${trackIdx}"></canvas>
+            <span class="pocTrackHero__time" id="trackWaveAt">${initAt}</span>
+            <span class="pocTrackHero__dur" id="trackWaveDur">${dur}</span>
+            <div class="pocTrackHero__markers" id="trackMarkers"></div>
+            <div class="pocTrackHero__pop" id="trackPop"></div>
+          </div>
+          <div class="pocTrackHero__actions">
+            <button type="button" data-like="${t.id}" class="pocTrackPill${liked ? ' sc-button-selected' : ''}" title="${liked ? 'Unlike' : 'Like'}">${icon('soundLike')}<span class="pocTrackCount">${kfmt(t.likes_count)}</span></button>
+            <form class="pocTrackCompose" id="trackCommentForm">
+              <span class="pocTrackCompose__av" style="background-image:url(${esc(me?.avatar_url || '')})"></span>
+              <input id="trackCommentInput" placeholder="Comment at ${initAt}" autocomplete="off" maxlength="1000">
+              <button type="submit" title="Post comment" aria-label="Post comment">${sendSvg}</button>
+            </form>
+            <button type="button" id="trackShare" class="pocTrackCircle" title="Share" aria-label="Share">${icon('share')}</button>
+            <button type="button" data-copy="${esc(t.permalink_url)}" class="pocTrackCircle" title="Copy link" aria-label="Copy link">${icon('copylink')}</button>
+            <button type="button" data-repost="${t.id}" class="pocTrackCircle${reposted ? ' sc-button-selected' : ''}" title="${reposted ? 'Unpost' : 'Repost'}" aria-label="Repost">${icon('repost')}</button>
+            <button type="button" id="trackAddSet" class="pocTrackCircle" title="Add to playlist" aria-label="Add to playlist">${icon('addtoset')}</button>
+            <button type="button" data-more="${esc(remember(t))}" class="pocTrackCircle" title="More" aria-label="More">${icon('more')}</button>
+            <button type="button" id="trackDl" class="pocTrackCircle pocDownload" title="Download" aria-label="Download">${window.__scShell.DL_ICON}</button>
+          </div>
+        </div>
+        <div class="pocTrackHero__art" style="background-image:url(${esc(cover)})"></div>
+      </section>
+      <div class="pocTrackBody">
+        <div class="pocTrackMain">
+          ${desc || tags.length ? `<div>
+            <h2 class="pocTrackLabel">Details</h2>
+            ${desc ? `<p class="pocTrackDesc${desc.length > 280 || desc.split('\n').length > 4 ? ' clamped' : ''}" id="trackDesc">${esc(desc)}</p>${desc.length > 280 || desc.split('\n').length > 4 ? '<button type="button" class="pocTrackMoreBtn" id="trackDescToggle">Show more</button>' : ''}` : ''}
+            ${tags.length ? `<div class="pocTrackTags">${tags.map(g => link('tags/' + encodeURIComponent(g.toLowerCase()), 'pocTrackTag', '#' + esc(g))).join('')}</div>` : ''}
+          </div>` : ''}
+          <div class="pocTrackCommentsHead">
+            <h2 class="pocTrackLabel" style="margin:0" id="trackCommentsCount">${(t.comment_count || 0).toLocaleString()} Comments</h2>
+            <button type="button" class="pocTrackSort" id="trackSort">${sortSvg}<span>Newest</span></button>
+          </div>
+          <ul class="pocTrackComments" id="clist"></ul>
+          <div id="trackMoreComments" style="margin-top:12px"></div>
+        </div>
+        <aside class="pocTrackSide">
+          <div class="pocTrackCard" id="trackArtistCard">
+            <div class="pocTrackArtist">
+              ${link(u.permalink || '', 'pocTrackArtist__av', '', u.username || '')}
+              <div style="min-width:0;flex:1">
+                ${link(u.permalink || '', 'pocTrackArtist__name', esc(u.username || '') + (u.verified ? `<span style="width:14px;height:14px;display:inline-block">${icon('verified')}</span>` : ''))}
+                <div class="pocTrackArtist__sub" id="trackArtistSub">${u.followers_count != null ? `${kfmt(u.followers_count)} followers` : ''}${u.track_count != null ? ` · ${u.track_count.toLocaleString()} tracks` : ''}</div>
+              </div>
+            </div>
+            ${own ? '' : `<div class="pocTrackArtistBtns">
+              <button type="button" data-follow="${u.id}" class="pocTrackFollow${following ? ' sc-button-selected' : ''}"><span class="sc-button-label">${following ? 'Following' : 'Follow'}</span></button>
+              ${link('messages/' + u.id, 'pocTrackMsg', 'Message')}
+            </div>`}
+          </div>
+          <div class="pocTrackStats">
+            <div class="pocTrackStat"><div class="pocTrackStat__val">${statFmt(t.playback_count)}</div><div class="pocTrackStat__lbl">Plays</div></div>
+            ${link(p + '/likes', 'pocTrackStat', `<div class="pocTrackStat__val">${statFmt(t.likes_count)}</div><div class="pocTrackStat__lbl">Likes</div>`)}
+            ${link(p + '/reposts', 'pocTrackStat', `<div class="pocTrackStat__val">${statFmt(t.reposts_count)}</div><div class="pocTrackStat__lbl">Reposts</div>`)}
+          </div>
+          <div id="trackLikers"></div>
+          <div id="trackRelated"></div>
+        </aside>
+      </div>
     </div>`;
-    const pairs = addTracks([t, ...related.collection]);
-    $('plist').append(soundItem(...pairs[0]));
-    $('rlist').append(...pairs.slice(1).map(([x, i]) => soundItem(x, i)));
-    $('clist')?.addEventListener('click', e => {
-      const b = e.target.closest('[data-seek-ms]');
-      if (!b || !t.duration) return;
-      const frac = Math.min(1, Math.max(0, Number(b.dataset.seekMs) / t.duration));
+
+    const avEl = $('trackArtistCard')?.querySelector('.pocTrackArtist__av');
+    if (avEl && u.avatar_url) avEl.style.backgroundImage = `url(${u.avatar_url.replace('-large.', '-t200x200.')})`;
+    heroGradient(cover, $('trackHeroBg'));
+
+    const canvas = document.querySelector('canvas[data-track-hero]');
+    drawWave(t, trackIdx, isCur && audio.duration ? audio.currentTime / audio.duration : 0, canvas);
+    canvas.onclick = e => {
+      const frac = Math.min(1, Math.max(0, e.offsetX / canvas.clientWidth));
       if (current()?.id === t.id) seekTo(frac);
-      else play(pairs[0][1], frac);
+      else play(trackIdx, frac);
+    };
+    $('trackHeroPlay').onclick = () => toggleOrPlay(trackIdx);
+    $('trackShare').onclick = () => openShare(t);
+    $('trackAddSet').onclick = () => openAddToPlaylist(t);
+    $('trackDl').onclick = () => startDownload(t.permalink_url);
+    $('trackDescToggle')?.addEventListener('click', e => {
+      const clamped = $('trackDesc').classList.toggle('clamped');
+      e.target.textContent = clamped ? 'Show more' : 'Show less';
     });
+
+    // comment state: list, waveform markers, hover popover, sort, reply, post
+    let allComments = [], nextCommentsHref = null, sortMode = 0, replyTs = null;
+    const SORTS = ['Newest', 'Track time', 'Oldest'];
+    const likedComments = new Set();
+    const totalDur = t.full_duration || t.duration || 1;
+    const seekTrackMs = ms => {
+      const frac = Math.min(1, Math.max(0, ms / totalDur));
+      if (current()?.id === t.id) seekTo(frac);
+      else play(trackIdx, frac);
+    };
+    const showPop = (c, pct) => {
+      const pop = $('trackPop');
+      if (!pop || !c) return;
+      const cu = c.user || {};
+      pop.style.left = Math.min(82, Math.max(18, pct)) + '%';
+      pop.innerHTML = `<b>${esc(cu.username || '')}</b>${esc(c.body || '')}<button type="button" data-pop-reply="${esc(cu.username || '')}" data-pop-ts="${c.timestamp ?? ''}">Reply</button>`;
+      pop.classList.add('show');
+    };
+    const renderMarkers = () => {
+      const wrap = $('trackMarkers');
+      if (!wrap) return;
+      const timed = allComments.filter(c => c.timestamp != null && c.timestamp >= 0).slice(0, 60);
+      wrap.innerHTML = timed.map((c, idx) => {
+        const pct = Math.min(98, Math.max(2, (c.timestamp / totalDur) * 100));
+        return `<button type="button" class="pocTrackHero__dot" data-m="${idx}" style="left:${pct.toFixed(2)}%;background-image:url(${esc((c.user?.avatar_url || '').replace('-large.', '-t50x50.'))})" title="${esc((c.user?.username || '') + ': ' + (c.body || ''))}"></button>`;
+      }).join('');
+      wrap.onmouseover = e => {
+        const b = e.target.closest('[data-m]');
+        if (!b) return;
+        const c = timed[Number(b.dataset.m)];
+        if (c) showPop(c, (c.timestamp / totalDur) * 100);
+      };
+      wrap.onclick = e => {
+        const b = e.target.closest('[data-m]');
+        if (!b) return;
+        const c = timed[Number(b.dataset.m)];
+        if (c) seekTrackMs(c.timestamp);
+      };
+      $('trackMarkers').closest('.pocTrackHero__wave').onmouseleave = () => $('trackPop')?.classList.remove('show');
+    };
+    $('trackPop').onclick = e => {
+      const b = e.target.closest('[data-pop-reply]');
+      if (!b) return;
+      replyTs = b.dataset.popTs !== '' ? Number(b.dataset.popTs) : null;
+      const inp = $('trackCommentInput');
+      inp.value = `@${b.dataset.popReply} `;
+      inp.focus();
+    };
+    const renderComments = () => {
+      const list = $('clist');
+      if (!list) return;
+      const sorted = allComments.slice().sort((a, b) => sortMode === 1
+        ? (a.timestamp ?? 1e12) - (b.timestamp ?? 1e12)
+        : sortMode === 2
+          ? new Date(a.created_at) - new Date(b.created_at)
+          : new Date(b.created_at) - new Date(a.created_at));
+      list.innerHTML = sorted.map(c => {
+        const cu = c.user || {}, isLikedC = likedComments.has(c.id);
+        return `<li class="pocTrackComment">
+          ${link(cu.permalink || '', 'pocTrackComment__av', '', cu.username || '')}
+          <div class="pocTrackComment__body">
+            <div class="pocTrackComment__meta">
+              ${cu.permalink ? link(cu.permalink, '', esc(cu.username || '')) : `<b>${esc(cu.username || '')}</b>`}
+              ${c.timestamp != null ? `<span>at</span><button type="button" class="pocTrackTs" data-seek-ms="${Math.max(0, c.timestamp)}">${fmt(c.timestamp)}</button>` : ''}
+              ${c.created_at ? `<span>· ${ago(c.created_at)}</span>` : ''}
+            </div>
+            <div class="pocTrackComment__text">${esc(c.body || '')}</div>
+            <button type="button" class="pocTrackComment__reply" data-reply-user="${esc(cu.username || '')}" data-reply-ts="${c.timestamp ?? ''}">Reply</button>
+          </div>
+          <button type="button" class="pocTrackComment__like${isLikedC ? ' liked' : ''}" data-clike="${c.id}" title="Like comment">${heartSvg}</button>
+        </li>`;
+      }).join('') || '<li class="sc-text-secondary sc-text-body" style="padding:12px 0">No comments yet.</li>';
+      list.querySelectorAll('.pocTrackComment__av').forEach((el, idx) => {
+        const av = sorted[idx]?.user?.avatar_url;
+        if (av) el.style.backgroundImage = `url(${av.replace('-large.', '-t120x120.')})`;
+      });
+      $('trackMoreComments').innerHTML = nextCommentsHref ? '<button type="button" class="sc-button sc-button-secondary sc-button-medium" id="loadMoreC">Load more comments</button>' : '';
+      $('loadMoreC')?.addEventListener('click', async e => {
+        e.target.disabled = true;
+        const page = await api(nextCommentsHref).catch(() => ({}));
+        if (token !== viewToken) return;
+        allComments.push(...(page.collection || []));
+        nextCommentsHref = page.next_href || null;
+        renderMarkers(); renderComments();
+      });
+    };
+    $('trackSort').onclick = () => {
+      sortMode = (sortMode + 1) % SORTS.length;
+      $('trackSort').querySelector('span').textContent = SORTS[sortMode];
+      renderComments();
+    };
+    $('clist').onclick = e => {
+      const seek = e.target.closest('[data-seek-ms]');
+      if (seek) return seekTrackMs(Number(seek.dataset.seekMs));
+      const rep = e.target.closest('[data-reply-user]');
+      if (rep) {
+        replyTs = rep.dataset.replyTs !== '' ? Number(rep.dataset.replyTs) : null;
+        const inp = $('trackCommentInput');
+        inp.value = `@${rep.dataset.replyUser} `;
+        inp.focus();
+        return;
+      }
+      const cl = e.target.closest('[data-clike]');
+      if (cl) {
+        const cid = Number(cl.dataset.clike), was = likedComments.has(cid);
+        was ? likedComments.delete(cid) : likedComments.add(cid);
+        cl.classList.toggle('liked', !was);
+        api(`/comments/${cid}/likes`, {}, true, was ? 'DELETE' : 'PUT').catch(() => {});
+      }
+    };
+    $('trackCommentForm').onsubmit = async e => {
+      e.preventDefault();
+      const inp = $('trackCommentInput'), body = inp.value.trim();
+      if (!body || !me) return;
+      const timestamp = replyTs != null ? replyTs : (current()?.id === t.id ? Math.round(audio.currentTime * 1000) : 0);
+      inp.disabled = true;
+      try {
+        const created = await api(`/tracks/${t.id}/comments`, {}, true, 'POST', { comment: { body, timestamp } });
+        allComments.unshift(created || { id: Date.now(), body, timestamp, created_at: new Date().toISOString(), user: me });
+        t.comment_count = (t.comment_count || 0) + 1;
+        $('trackCommentsCount').textContent = `${t.comment_count.toLocaleString()} Comments`;
+        inp.value = ''; replyTs = null;
+        renderMarkers(); renderComments();
+      } catch (err) {
+        window.__downloadStatus?.('Could not post comment: ' + err.message);
+      } finally {
+        inp.disabled = false;
+      }
+    };
+
     markPlaying();
+    // fetch secondary track sections in parallel so hero paints immediately
+    Promise.all([
+      api(`/tracks/${t.id}/comments`, { limit: 30, linked_partitioning: 1 }).catch(() => ({ collection: [] })),
+      api(`/tracks/${t.id}/related`, { limit: 6 }).catch(() => ({ collection: [] })),
+      api(`/tracks/${t.id}/likers`, { limit: 5 }).catch(() => ({ collection: [] })),
+      u.id ? api(`/users/${u.id}`).catch(() => null) : Promise.resolve(null),
+    ]).then(([comments, related, likers, fullUser]) => {
+      if (token !== viewToken) return;
+      if (fullUser) {
+        const sub = $('trackArtistSub');
+        if (sub) sub.textContent = `${kfmt(fullUser.followers_count)} followers · ${(fullUser.track_count || 0).toLocaleString()} tracks`;
+      }
+      allComments = comments.collection || [];
+      nextCommentsHref = comments.next_href || null;
+      renderMarkers();
+      renderComments();
+      const lk = likers.collection || [];
+      if (lk.length) {
+        const others = Math.max(0, (t.likes_count || lk.length) - 1);
+        $('trackLikers').innerHTML = link(p + '/likes', 'pocTrackLikers',
+          `<span class="pocTrackLikers__avs">${lk.slice(0, 3).map(x => `<span style="background-image:url(${esc((x.avatar_url || '').replace('-large.', '-t50x50.'))})"></span>`).join('')}</span>
+           <span><b>${esc(lk[0].username || '')}</b>${others > 0 ? ` and ${kfmt(others)} others` : ''} like this track.</span>`);
+      }
+      const rel = (related.collection || []).slice(0, 6);
+      if (rel.length) {
+        const relPairs = addTracks(rel);
+        $('trackRelated').innerHTML = `<div class="pocTrackRelHead"><h2 class="pocTrackLabel" style="margin:0">Related tracks</h2>${link(p + '/related', '', 'View all')}</div>
+          <ul class="pocTrackRel" id="rlist"></ul>`;
+        $('rlist').append(...relPairs.map(([x, i]) => {
+          const li = document.createElement('li');
+          li.className = 'pocTrackRel__item';
+          li.dataset.i = i;
+          li.innerHTML = `<div class="pocTrackRel__art" style="background-image:url(${esc(art(x, 't120x120'))})"><button type="button" class="pocTrackRel__play" title="Play"><span class="pocPlayIcon">${icon('tilePlay')}</span></button></div>
+            <div class="pocTrackRel__meta">
+              ${link(x.user?.permalink || '', 'pocTrackRel__user', esc(x.user?.username || ''))}
+              ${link(trackPath(x), 'pocTrackRel__title', esc(x.title), x.title)}
+              <div class="pocTrackRel__counts">${x.playback_count != null ? `▶ ${kfmt(x.playback_count)}` : ''}${x.likes_count != null ? ` · ♥ ${kfmt(x.likes_count)}` : ''}</div>
+            </div>`;
+          li.querySelector('.pocTrackRel__art').onclick = () => toggleOrPlay(i);
+          return li;
+        }));
+        markPlaying();
+      }
+    });
     return { title: t.title };
   }
 
@@ -2179,7 +2551,7 @@
     const g = c.getContext('2d'), W = c.width, H = c.height, pitch = 3 * dpr, bars = Math.floor(W / pitch), max = w.height || 140;
     // A playlist hero's, as SoundCloud's: bars over a fainter reflection below
     // a baseline 70% down, shaded orange where played, white ahead.
-    const hero = 'hero' in c.dataset, base = hero ? Math.round(H * 0.7) : H;
+    const hero = 'hero' in c.dataset || 'trackHero' in c.dataset, base = hero ? Math.round(H * 0.7) : H;
     const shade = g.createLinearGradient(0, 0, 0, base);
     shade.addColorStop(0, '#ff7a1a'); shade.addColorStop(1, '#ff3300');
     const PLAYED = hero ? [shade, 'rgba(255, 120, 60, .5)'] : ['#f50'], AHEAD = hero ? ['#fff', 'rgba(255, 255, 255, .45)'] : ['#999'];
@@ -2218,11 +2590,19 @@
       const on = !!t && queue[Number(el.dataset.i)]?.id === t.id && !audio.paused;
       el.querySelector('.trackItem')?.classList.toggle('active', !!t && queue[Number(el.dataset.i)]?.id === t.id);
       el.querySelector('.playableTile')?.classList.toggle('m-playing', on);
+      if (el.classList.contains('pocTrackRel__item')) el.classList.toggle('m-playing', on);
       const btn = el.querySelector('.sc-button-play');
       btn?.classList.toggle('sc-button-pause', on);
       const holder = el.querySelector('.pocPlayIcon');
       if (holder) holder.innerHTML = on ? TILE_PAUSE : icon(holder.dataset.kind || 'tilePlay');
     });
+    const th = document.querySelector('[data-track-hero-id]');
+    if (th) {
+      const on = !!t && String(t.id) === th.dataset.trackHeroId && !audio.paused;
+      const b = $('trackHeroPlay'), holder = b?.querySelector('.pocPlayIcon');
+      if (b) b.title = on ? 'Pause' : 'Play';
+      if (holder) holder.innerHTML = on ? TILE_PAUSE : icon('soundPlay');
+    }
     // Playlist tiles the queue was started from.
     document.querySelectorAll('[data-ctx]').forEach(el => {
       const on = el.dataset.ctx === playingCtx && !!t && !audio.paused;
@@ -2544,11 +2924,19 @@
     const hero = document.querySelector('canvas[data-hero]');
     const mine = hero && queue[i] && hero.dataset.ids.split(',').includes(String(queue[i].id));
     // as SoundCloud: the track count until one of its tracks plays, then that track's waveform
-    hero?.closest('.fullHero').classList.toggle('m-showTracksSummary', !mine);
+    hero?.closest('.fullHero')?.classList.toggle('m-showTracksSummary', !mine);
     if (mine) {
       drawWave(queue[i], i, t / audio.duration, hero);
       if ($('setWaveAt').textContent !== passed) $('setWaveAt').textContent = passed;
       if ($('setWaveDur').textContent !== dur) $('setWaveDur').textContent = dur;
+    }
+    const th = document.querySelector('canvas[data-track-hero]');
+    if (th && queue[i] && String(queue[i].id) === th.dataset.trackId) {
+      drawWave(queue[i], i, t / audio.duration, th);
+      if ($('trackWaveAt')?.textContent !== passed) $('trackWaveAt').textContent = passed;
+      if ($('trackWaveDur')?.textContent !== dur) $('trackWaveDur').textContent = dur;
+      const inp = $('trackCommentInput');
+      if (inp && !inp.value) inp.placeholder = 'Comment at ' + passed;
     }
   }
   // timeupdate comes only a few times a second, which moves the bar and the
@@ -2870,8 +3258,8 @@
     }
     if (!token) return go('signin');
     me = await api('/me');
-    // harvest CSS/icons only when uncached; skip 11 background iframes on hash rotation
-    if (!window.__scStylesVersion || !ICONS.play) {
+    // harvest CSS/icons when uncached or HARVEST_REV bumped; skip routine CSS hash rotations
+    if ((window.__scStylesVersion || '').split(' ')[0] !== HARVEST_REV || !ICONS.play) {
       const version = HARVEST_REV + ' ' + (store.get('assets')?.css || []).join(' ');
       harvest(version).catch(e => log('harvest failed: ' + e.message));
     }
