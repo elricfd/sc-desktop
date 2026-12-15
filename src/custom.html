@@ -23,7 +23,7 @@
   svg.ic { width: 100%; height: 100%; fill: currentColor; display: block; }
   /* Sized by SoundCloud's CSS once harvested; before that (a first launch) 100% of nothing is huge. */
   #muteIcon { width: 16px; height: 16px; }
-  .soundList__item .sound__waveform canvas { width: 100%; height: 60px; display: block; cursor: pointer; }
+  .sound__waveform canvas { width: 100%; height: 60px; display: block; cursor: pointer; }
   .lazyLoadingList__sentinel { height: 1px; }
   .playbackTimeline__progressWrapper, .volume__sliderWrapper { touch-action: none; }
   /* SoundCloud's shuffle-on rule lives in a module our collected pages don't load. */
@@ -92,6 +92,16 @@
   .l-messages-left { top: 80px; bottom: var(--poc-player, 48px); }
   .inbox__list { overflow-y: auto !important; height: 100%; }
   .inboxItem { cursor: pointer; }
+  .conversation__messages { width: auto; max-width: 864px; }
+  .conversationMessage__body > p a { color: var(--link-color, #044dd2); }
+  .conversationMessage__body > p a:hover { text-decoration: underline; }
+  .conversationMessage__sound { margin-top: 8px; }
+  .pocMsgSet__tracks { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(128, 128, 128, .2); }
+  .pocMsgSet__row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid rgba(128, 128, 128, .15); cursor: pointer; font-size: 12px; }
+  .pocMsgSet__row:hover { background: rgba(128, 128, 128, .12); }
+  .pocMsgSet__num { opacity: .6; min-width: 16px; }
+  .pocMsgSet__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pocMsgSet__more { display: inline-block; margin-top: 6px; font-size: 12px; }
 
   /* ---- Title bar: the Electron app's header (src/header/header.css), drawn in
      the page under a transparent macOS title bar; the traffic lights sit in
@@ -854,7 +864,10 @@
 
   // --- Views. Markup follows SoundCloud's own (captured from their pages), so
   // their CSS lays it out; every link is an in-app route (data-href).
-  const trackPath = t => (t?.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, '');
+  const trackPath = t => {
+    const p = (t?.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, '');
+    return p && t?.secret_token && !p.endsWith('/' + t.secret_token) ? p + '/' + t.secret_token : p;
+  };
   const link = (path, cls, inner, title = '') => `<a class="${cls}" href="/${esc(path)}" data-href="${esc(path)}"${title ? ` title="${esc(title)}"` : ''}>${inner}</a>`;
   const count = n => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); };
   const ago = iso => {
@@ -978,15 +991,15 @@
     return li;
   }
 
-  // A track in a list (feed, search, profile), with "X reposted a track" when given.
-  function soundItem(t, i, ctx) {
-    const li = document.createElement('li');
-    li.className = 'soundList__item';
+  // A track in a list (feed, search, profile) or DM preview (tag = 'div').
+  function soundItem(t, i, ctx, tag = 'li') {
+    const li = document.createElement(tag);
+    li.className = tag === 'li' ? 'soundList__item' : 'conversationMessage__sound';
     li.dataset.i = i;
     const context = ctx ? `<div class="soundContext g-flex-row-centered"><div class="g-avatar-badge userAvatarBadge soundContext__userAvatar"><div class="g-avatar-badge-body">${link(ctx.user?.permalink, 'g-avatar-badge-avatar-link', `<div class="g-avatar-badge-avatar"><div class="image image__lightOutline sc-artwork-4x sc-artwork image__rounded m-loaded"><span style="background-image:url(${esc(ctx.user?.avatar_url)});opacity:1" class="sc-artwork sc-artwork-4x image__rounded image__full"></span></div></div>`)}</div></div>
       <div><span class="soundContext__line sc-font-body">${link(ctx.user?.permalink, 'soundContext__usernameLink sc-link-dark sc-link-primary sc-text-h4', esc(ctx.user?.username))} ${ctx.repost ? `<span class="sc-ministats sc-ministats-small sc-ministats-reposts soundContext__repost"><div>${icon('reposted')}</div> reposted</span> a track` : 'posted a track'} <time class="relativeTime">${ago(ctx.at)}</time></span></div></div>` : '';
     const liked = likedIds.has(t.id), reposted = repostedIds.has(t.id);
-    li.innerHTML = `<div class="activity"><div role="group" class="sound streamContext">${context}<div class="sound__body">
+    const body = `<div role="group" class="sound streamContext">${context}<div class="sound__body">
       <div class="sound__artwork sc-mr-1x"><a class="sound__coverArt"><div class="image image__lightOutline sc-artwork-20x sc-artwork m-loaded">${artSpan(art(t, 't200x200'), 'sc-artwork-20x')}</div></a>
         <span class="sound__tierIndicator tierIndicator__smallGoPlus tierIndicator__artwork ${isDrm(t) ? '' : 'sc-hidden'}"></span></div>
       <div class="sound__content"><div class="sound__header sc-mb-1.5x sc-px-2x"><div class="soundTitle sc-clearfix sc-hyphenate sc-type-h2 sc-text-h4 streamContext m-interactive"><div class="soundTitle__titleContainer">
@@ -1005,7 +1018,8 @@
       <div class="sound__footerRight sc-mt-1x"><div class="sound__soundStats"><ul class="soundStats sc-ministats-group">
         <li class="sc-ministats-item" title="${(t.playback_count || 0).toLocaleString()} plays"><span class="sc-ministats sc-ministats-small sc-ministats-plays sc-text-secondary"><div style="display:inline-block;width:16px;height:16px;margin-right:2px;vertical-align:top">${icon('plays')}</div><span>${count(t.playback_count)}</span></span></li>
         <li class="sc-ministats-item" title="${(t.comment_count || 0).toLocaleString()} comments"><span class="sc-ministats sc-ministats-small sc-ministats-comments sc-text-secondary"><div style="display:inline-block;width:16px;height:16px;margin-right:2px;vertical-align:top">${icon('comments')}</div><span>${count(t.comment_count)}</span></span></li>
-      </ul></div></div></div></div></div></div></div>`;
+      </ul></div></div></div></div></div></div>`;
+    li.innerHTML = tag === 'li' ? `<div class="activity">${body}</div>` : body;
     li.querySelector('.soundTitle__playButton').onclick = () => toggleOrPlay(i);
     li.querySelector('.sound__coverArt').onclick = () => toggleOrPlay(i);
     li.querySelector('canvas').onclick = e => {
@@ -1989,7 +2003,158 @@
       <div class="conversationBadge__content"><div class="conversationBadge__top"><h3 class="conversationBadge__senderName sc-truncate sc-text-h5">${esc(u.username || 'SoundCloud')}</h3><div class="conversationBadge__time sc-font-light sc-text-captions">${timeTag(c.last_message?.sent_at || c.started_at)}</div></div>
         <div class="conversationBadge__body sc-truncate sc-text-captions sc-text-secondary">${esc(c.last_message?.content || c.summary)}</div></div></div></div></li>`;
   }
-  const paras = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  // DM link parsing and playable track/playlist previews (matching soundcloud.com)
+  const SC_RESERVED = new Set(['you', 'discover', 'search', 'messages', 'notifications', 'settings', 'upload', 'artists', 'people', 'pages', 'tags', 'tracks', 'playlists', 'users', 'charts', 'feed', 'stream', 'signin', 'logout', 'pro', 'jobs', 'terms-of-use', 'imprint', 'mobile', 'apps', 'for', 'creators', 'help', 'support']);
+  const URL_RE = /https?:\/\/[^\s<>"]+|(?:www\.|m\.|on\.)?soundcloud\.com\/[^\s<>"]+/gi;
+  const trimUrl = raw => {
+    let u = raw, trail = '';
+    while (/[.,!?;:)\]]$/.test(u)) {
+      const ch = u.slice(-1);
+      if (ch === ')' && (u.match(/\(/g) || []).length >= (u.match(/\)/g) || []).length) break;
+      if (ch === ']' && (u.match(/\[/g) || []).length >= (u.match(/\]/g) || []).length) break;
+      trail = ch + trail; u = u.slice(0, -1);
+    }
+    return [u, trail];
+  };
+  const parseUrl = raw => { try { return new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch { return null; } };
+  const isShortScUrl = raw => {
+    const u = parseUrl(raw);
+    if (!u || u.hostname.toLowerCase() !== 'on.soundcloud.com') return null;
+    const p = u.pathname.replace(/^\/+|\/+$/g, '');
+    return p ? 'https://on.soundcloud.com/' + p : null;
+  };
+  const scPathOf = raw => {
+    const u = parseUrl(raw);
+    if (!u || !/^(?:(?:www|m)\.)?soundcloud\.com$/i.test(u.hostname)) return null;
+    return u.pathname.replace(/^\/+|\/+$/g, '');
+  };
+  const audibleScUrl = raw => {
+    const p = scPathOf(raw);
+    if (!p) return null;
+    const segs = p.split('/').filter(Boolean);
+    if (segs[0] === 'discover' && segs[1] === 'sets' && segs[2]) return { kind: 'playlist', path: segs.slice(0, 3).join('/'), url: 'https://soundcloud.com/' + segs.slice(0, 3).join('/') };
+    if (segs[1] === 'sets' && segs[2] && (segs.length === 3 || (segs.length === 4 && /^s-/.test(segs[3])))) return { kind: 'playlist', path: segs.join('/'), url: 'https://soundcloud.com/' + segs.join('/') };
+    if ((segs.length === 2 || (segs.length === 3 && /^s-/.test(segs[2]))) && !SC_RESERVED.has(segs[0].toLowerCase()) && !PROFILE_TAB_KEYS.has(segs[1].toLowerCase()))
+      return { kind: 'track', path: segs.join('/'), url: 'https://soundcloud.com/' + segs.join('/') };
+    return null;
+  };
+  const linkify = text => {
+    let out = '', last = 0;
+    URL_RE.lastIndex = 0;
+    for (let m; (m = URL_RE.exec(text)); ) {
+      if (!/^https?:\/\//i.test(m[0]) && m.index > 0 && /[\w@.-]/.test(text[m.index - 1])) continue;
+      out += esc(text.slice(last, m.index)).replace(/\n/g, '<br>');
+      const [raw, trail] = trimUrl(m[0]);
+      const short = isShortScUrl(raw), aud = !short && audibleScUrl(raw), scPath = !short && scPathOf(raw);
+      if (short) out += `<a href="${esc(short)}" data-external="${esc(short)}" data-sc-short="${esc(short)}">${esc(raw)}</a>`;
+      else if (aud) out += `<a href="/${esc(aud.path)}" data-href="${esc(aud.path)}" data-sc-preview="${esc(aud.url)}">${esc(raw)}</a>`;
+      else if (scPath) out += `<a href="/${esc(scPath)}" data-href="${esc(scPath)}">${esc(raw)}</a>`;
+      else { const href = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw; out += `<a href="${esc(href)}" data-external="${esc(href)}">${esc(raw)}</a>`; }
+      out += esc(trail);
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last)).replace(/\n/g, '<br>');
+  };
+  const paras = t => String(t ?? '').replace(/^\s*\n+|\n+\s*$/g, '').split(/\n{2,}/).filter(Boolean).map(p => `<p>${linkify(p)}</p>`).join('');
+  const shortWait = new Map(), shortCache = new Map(), resolveCache = new Map();
+  window.__scExpanded = ({ url, expanded }) => {
+    const fn = shortWait.get(url);
+    if (fn) { shortWait.delete(url); fn(expanded || null); }
+  };
+  const expandShort = url => {
+    if (shortCache.has(url)) return shortCache.get(url);
+    const p = new Promise(res => {
+      if (!window.ipc) return res(null);
+      const t = setTimeout(() => { shortWait.delete(url); res(null); }, 12000);
+      shortWait.set(url, v => { clearTimeout(t); res(v); });
+      window.ipc.postMessage('sc:expand:' + url);
+    });
+    shortCache.set(url, p);
+    return p;
+  };
+  const resolveAudible = url => {
+    if (resolveCache.has(url)) return resolveCache.get(url);
+    const p = api('/resolve', { url }).catch(() => null);
+    resolveCache.set(url, p);
+    return p;
+  };
+  function playlistSound(p) {
+    const sys = p.kind === 'system-playlist', path = trackPath(p), key = remember(p);
+    const tracks = (p.tracks || []).filter(t => t && t.title);
+    const total = p.track_count ?? p.tracks?.length ?? tracks.length;
+    const cover = (p.artwork_url || p.calculated_artwork_url || tracks.find(t => t.artwork_url)?.artwork_url || p.user?.avatar_url || '').replace('-large.', '-t200x200.');
+    const liked = isLiked(p), reposted = !sys && playlistReposts.has(p.id);
+    const el = document.createElement('div');
+    el.className = 'conversationMessage__sound';
+    el.dataset.ctx = key;
+    const rows = tracks.slice(0, 5).map((t, k) => `<li class="pocMsgSet__row" data-k="${k}"><span class="pocMsgSet__num">${k + 1}</span><span class="pocMsgSet__title">${esc(t.title)}</span></li>`).join('');
+    el.innerHTML = `<div role="group" class="sound streamContext playlist${sys ? ' system-playlist' : ''}"><div class="sound__body">
+      <div class="sound__artwork sc-mr-1x"><a class="sound__coverArt"><div class="image image__lightOutline sc-artwork-20x sc-artwork m-loaded">${artSpan(cover, 'sc-artwork-20x')}</div></a></div>
+      <div class="sound__content"><div class="sound__header sc-mb-1.5x sc-px-2x"><div class="soundTitle sc-clearfix sc-hyphenate sc-type-h2 sc-text-h4 streamContext m-interactive"><div class="soundTitle__titleContainer">
+        <div class="soundTitle__playButton"><a role="button" class="sc-button-play playButton sc-button sc-button-xlarge" title="Play"><div><div class="pocPlayIcon" data-kind="soundPlay"></div></div></a></div>
+        <div class="soundTitle__usernameTitleContainer sc-mb-0.5x"><div class="sc-type-light sc-text-secondary sc-text-h4 soundTitle__secondary">${link(p.user?.permalink, 'soundTitle__username sc-link-secondary sc-link-light', `<span class="soundTitle__usernameText">${esc(p.user?.username || p.short_description || '')}</span>`)}</div>
+        ${link(path, 'sc-link-primary soundTitle__title sc-link-dark sc-text-h4', `<span>${esc(p.title)}</span>`)}</div>
+        <div class="soundTitle__additionalContainer sc-ml-1.5x"><div class="soundTitle__uploadTime sc-mb-0.25x"><time class="relativeTime sc-text-secondary sc-text-captions">${total ? `${total} track${total === 1 ? '' : 's'}` : ''}</time></div></div>
+      </div></div></div>
+      ${rows ? `<div class="sc-px-2x"><ul class="pocMsgSet__tracks">${rows}</ul>${total > 5 ? link(path, 'pocMsgSet__more sc-link-secondary sc-link-light', `View all ${total} tracks`) : ''}</div>` : ''}
+      <div class="sound__footer g-all-transitions-300"><div class="sound__soundActions sc-mt-1.5x sc-pl-2x"><div class="soundActions sc-button-toolbar soundActions__medium"><div class="sc-button-group sc-button-group-medium">
+        <button type="button" data-${SOCIAL_ATTR[p.kind] || 'plike'}="${esc(sys ? p.urn : p.id)}" class="sc-button-like sc-button-secondary sc-button sc-button-medium sc-button-responsive${liked ? ' sc-button-selected' : ''}" title="${liked ? 'Unlike' : 'Like'}"><div>${icon('soundLike')}</div><span class="sc-button-label">${count(p.likes_count)}</span></button>
+        ${sys ? '' : `<button type="button" data-prepost="${p.id}" class="sc-button-repost sc-button-secondary sc-button sc-button-medium sc-button-responsive${reposted ? ' sc-button-selected' : ''}" title="${reposted ? 'Unpost' : 'Repost'}"><div>${icon('repost')}</div><span class="sc-button-label">${count(p.reposts_count)}</span></button>`}
+        <button type="button" data-copy="${esc(p.permalink_url)}" class="sc-button-copylink sc-button-secondary sc-button sc-button-medium sc-button-icon sc-button-responsive" title="Copy Link"><div>${icon('copylink')}</div></button>
+        <button type="button" data-more="${esc(key)}" data-short="1" class="sc-button-more sc-button-secondary sc-button sc-button-medium sc-button-responsive" aria-haspopup="true" title="More"><div>${icon('more')}</div><span class="sc-button-label">More</span></button>
+      </div></div></div></div></div></div></div>`;
+    const start = async (k = 0) => {
+      if (k === 0 && playingCtx === key && current()) return audio.paused ? audio.play() : audio.pause();
+      try { const list = p.tracks?.length ? await fullTracks(p.tracks) : await setTracks(p); await playList(list, key, k); } catch (err) { status('Error: ' + err.message); }
+    };
+    el.querySelector('.soundTitle__playButton').onclick = () => start(0);
+    el.querySelector('.sound__coverArt').onclick = () => start(0);
+    el.querySelectorAll('.pocMsgSet__row').forEach(r => r.onclick = () => start(Number(r.dataset.k)));
+    return el;
+  }
+  function hydrateMessages(root, token) {
+    const mount = (a, card) => {
+      const p = a.closest('p');
+      if (p && p.textContent.trim() === a.textContent.trim()) p.replaceWith(card);
+      else if (p) { (p._lastCard || p).after(card); p._lastCard = card; }
+      else a.replaceWith(card);
+      markPlaying();
+      paintSocial();
+    };
+    const hydrateLink = async a => {
+      let url = a.dataset.scPreview;
+      if (!url && a.dataset.scShort) {
+        const expanded = await expandShort(a.dataset.scShort);
+        if (!expanded || token !== viewToken || !a.isConnected) return;
+        const path = scPathOf(expanded);
+        if (path) { a.href = '/' + path; a.dataset.href = path; delete a.dataset.external; }
+        const aud = audibleScUrl(expanded);
+        if (!aud) return;
+        url = aud.url;
+      }
+      if (!url) return;
+      const obj = await resolveAudible(url);
+      if (!obj || token !== viewToken || !a.isConnected) return;
+      if (obj.kind === 'track') {
+        const [[t, i]] = addTracks([obj], true);
+        mount(a, soundItem(t, i, null, 'div'));
+      } else if (obj.kind === 'playlist' || obj.kind === 'system-playlist') {
+        mount(a, playlistSound(obj));
+      }
+    };
+    const items = [...root.querySelectorAll('.conversationMessages__item')].filter(li => li.querySelector('a[data-sc-preview], a[data-sc-short]'));
+    if (!items.length) return;
+    // observe viewport proximity so long DM threads don't burst dozens of /resolve calls at once
+    const obs = new IntersectionObserver(entries => {
+      if (token !== viewToken) return obs.disconnect();
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        obs.unobserve(e.target);
+        e.target.querySelectorAll('a[data-sc-preview], a[data-sc-short]').forEach(hydrateLink);
+      }
+    }, { rootMargin: '400px' });
+    items.forEach(li => obs.observe(li));
+  }
   function messageItem(m) {
     const s = m.sender || {};
     return `<li class="conversationMessages__item sc-clearfix sc-py-1x sc-px-2x sc-mb-1x"><div class="conversationMessage sc-media">
@@ -2021,6 +2186,7 @@
       <div class="conversation__messages"><div class="conversationMessages sc-mt-1x lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix">${msgs.collection.slice().reverse().map(messageItem).join('')}</ul></div></div>
       ${canReply ? `<div class="composeMessage sc-px-2x sc-pb-2x"><div class="textfield composeTextfield"><div class="textfield__inputWrapper"><textarea id="msgText" class="textfield__input sc-input sc-input-medium" rows="3" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="Write your message and add tracks or playlists"></textarea></div></div>
         <div class="composeMessage__bottomWrapper"><div class="composeMessage__toolbar sc-clearfix sc-mt-1x"><button type="button" id="msgSend" class="composeMessage__sendButton sc-button-cta sc-button-primary sc-button sc-button-medium" style="float:right">Send</button></div></div></div>` : ''}`;
+    hydrateMessages($('conv'), token);
     // Showing a conversation marks it read, as theirs does (conversation.markAsRead: PUT read=true, form-encoded).
     if (c) api(convPath(other), {}, true, 'PUT', new URLSearchParams({ read: 'true' }))
       .then(() => { document.querySelector(`.inboxItem[data-conv="${CSS.escape(other)}"]`)?.classList.remove('unread'); return checkUnread(); })
@@ -2644,7 +2810,7 @@
       el.classList.toggle('m-playing', on);
       el.querySelector('.sc-button-play')?.classList.toggle('sc-button-pause', on);
       const holder = el.querySelector('.pocPlayIcon');
-      if (holder) holder.innerHTML = on ? TILE_PAUSE : icon('tilePlay');
+      if (holder) holder.innerHTML = on ? TILE_PAUSE : icon(holder.dataset.kind || 'tilePlay');
     });
     paintSetHero();
     renderQueue();
@@ -2980,7 +3146,7 @@
     if ($('passed').textContent !== passed) $('passed').textContent = passed;
     if ($('dur').textContent !== dur) $('dur').textContent = dur;
     const i = order[pos];
-    if (document.querySelector('.soundList__item')) drawWave(queue[i], i, frac);
+    if (document.querySelector('.sound__waveform canvas[data-i]')) drawWave(queue[i], i, frac);
     // a playlist page's hero shows the playing track's waveform, when it is one of the playlist's
     const hero = document.querySelector('canvas[data-hero]');
     const mine = hero && queue[i] && hero.dataset.ids.split(',').includes(String(queue[i].id));
@@ -3068,6 +3234,7 @@
     e.preventDefault();
     // An empty path would open Home; a link without a target does nothing instead.
     if (a.dataset.href && a.dataset.href !== 'undefined') go(a.dataset.href);
+    else if (a.dataset.external) window.ipc?.postMessage('open:' + a.dataset.external);
   });
 
   // --- Navigation: our own back/forward list. WebKit keeps no history for a

@@ -595,6 +595,14 @@ fn main() -> wry::Result<()> {
                         };
                         let _ = p.send_event(Ev::Js(format!("window.__scKeys && window.__scKeys({payload})")));
                     });
+                } else if let Some(url) = body.strip_prefix("sc:expand:") {
+                    let url = url.to_string();
+                    let p = proxy.clone();
+                    std::thread::spawn(move || {
+                        let expanded = expand_short_url(&url);
+                        let payload = serde_json::json!({ "url": url, "expanded": expanded });
+                        let _ = p.send_event(Ev::Js(format!("window.__scExpanded && window.__scExpanded({payload})")));
+                    });
                 } else if let Some(json) = body.strip_prefix("lastfm:connect:") {
                     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
                     let (key, secret) = (v["key"].as_str().unwrap_or("").trim().to_string(), v["secret"].as_str().unwrap_or("").trim().to_string());
@@ -845,6 +853,40 @@ fn fetch_sc_keys() -> Result<serde_json::Value, String> {
         }
     }
     Err("client_id not found in SoundCloud bundle".into())
+}
+
+// resolve on.soundcloud.com short links in rust because cors blocks browser redirects
+fn validate_short_url(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://on.soundcloud.com/")?;
+    let path = rest.split(['?', '#']).next().unwrap_or("");
+    if path.is_empty() || path.len() > 128 || path.contains("..") {
+        return None;
+    }
+    path.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b'~')).then_some(url)
+}
+
+fn normalize_sc_url(loc: &str) -> Option<String> {
+    let rest = ["https://soundcloud.com/", "https://www.soundcloud.com/", "https://m.soundcloud.com/", "http://soundcloud.com/", "http://www.soundcloud.com/", "http://m.soundcloud.com/"]
+        .into_iter()
+        .find_map(|p| loc.strip_prefix(p))?;
+    let path = rest.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
+    if path.is_empty() || path.bytes().any(|b| b <= b' ' || b == b'<' || b == b'>' || b == b'"') {
+        return None;
+    }
+    Some(format!("https://soundcloud.com/{path}"))
+}
+
+fn expand_short_url(url: &str) -> Option<String> {
+    let url = validate_short_url(url)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .timeout_global(Some(std::time::Duration::from_secs(10)))
+        .build()
+        .into();
+    let res = agent.head(url).call().ok()?;
+    let loc = res.headers().get("location")?.to_str().ok()?;
+    normalize_sc_url(loc)
 }
 
 fn extract_quoted(html: &str, prefix: &str, keep_prefix: bool, suffix: &str) -> Vec<String> {
@@ -1508,6 +1550,22 @@ mod tests {
         assert_eq!(cid, "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6");
         assert_eq!(app.as_deref(), Some("12345"));
         assert_eq!(sec.as_deref(), Some("sec99"));
+    }
+
+    #[test]
+    fn sc_short_link_helpers() {
+        assert_eq!(validate_short_url("https://on.soundcloud.com/1AunHk7opTr5MVrvrM"), Some("https://on.soundcloud.com/1AunHk7opTr5MVrvrM"));
+        assert_eq!(validate_short_url("https://on.soundcloud.com/"), None);
+        assert_eq!(validate_short_url("https://evil.com/abc"), None);
+        assert_eq!(validate_short_url("https://on.soundcloud.com/foo@evil.com"), None);
+        assert_eq!(validate_short_url("http://on.soundcloud.com/abc"), None);
+        assert_eq!(
+            normalize_sc_url("https://soundcloud.com/1eternal/live/s-abc?ref=sc-messaging&si=123#t=1:00").as_deref(),
+            Some("https://soundcloud.com/1eternal/live/s-abc")
+        );
+        assert_eq!(normalize_sc_url("https://m.soundcloud.com/disciple/box-breathing/").as_deref(), Some("https://soundcloud.com/disciple/box-breathing"));
+        assert_eq!(normalize_sc_url("https://evil.com/disciple/box-breathing"), None);
+        assert_eq!(normalize_sc_url("https://soundcloud.com/"), None);
     }
 }
 
