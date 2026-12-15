@@ -200,9 +200,11 @@
           <h2>Last.fm</h2>
           <label class="row"><span>Scrobble to Last.fm</span><span class="toggle"><input type="checkbox" data-setting="lastfm"><span class="slider"></span></span></label>
           <div data-lfm="setup">
+            <details class="lfmOwn" data-lfm="own"><summary>Use your own API key</summary>
             <div class="buttons"><button class="btn" data-external="https://www.last.fm/api/account/create">Create Last.fm API account</button></div>
             <label class="field"><span>API key</span><input class="textInput" data-lfm="key" autocomplete="off" spellcheck="false"></label>
             <label class="field"><span>Shared secret</span><input class="textInput" data-lfm="secret" type="password" autocomplete="off"></label>
+            <p class="hint">New keys need Last.fm Pro.</p></details>
             <div class="buttons"><button class="btn primary" data-lfm="connect">Connect Last.fm</button></div>
           </div>
           <div data-lfm="connected" hidden><div class="row"><span>Connected as <b data-lfm="name"></b></span><button class="btn danger" data-lfm="disconnect">Disconnect</button></div></div>
@@ -530,6 +532,8 @@
     let lastfm = { connected: false };
     window.__lastfmStatus = st => {
       if ('connected' in st) lastfm = st;
+      // with the app's key the fields are an option, without it the only way
+      if ('builtin' in st) { lfm('own').open = !st.builtin; lfm('own').classList.toggle('lfmOwn--only', !st.builtin); }
       lfm('setup').hidden = !!lastfm.connected;
       lfm('connected').hidden = !lastfm.connected;
       lfm('name').textContent = lastfm.name || '';

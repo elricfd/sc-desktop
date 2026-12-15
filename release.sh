@@ -15,6 +15,8 @@ app="$out/SoundCloud.app"
 zip=$out/soundcloud-rust-$version-macos-$arch.zip
 dmg=$out/soundcloud-rust-$version-macos-$arch.dmg
 
+# the app's Last.fm key (src/lastfm.rs); without it users need their own
+[[ -n "${LASTFM_API_KEY:-}" && -n "${LASTFM_SECRET:-}" ]] || echo "warning: LASTFM_API_KEY / LASTFM_SECRET not set, no built-in Last.fm key" >&2
 cargo build --release
 rm -rf "$out" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/soundcloud "$app/Contents/MacOS/"

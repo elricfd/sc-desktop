@@ -17,6 +17,13 @@ const API: &str = "https://ws.audioscrobbler.com/2.0/";
 const SERVICE: &str = "fairplay-spike.lastfm";
 /// Sent to `run` after connecting or disconnecting, to re-read credentials.
 pub const RELOAD: &str = "__reload";
+const ITEM: &str = "credentials";
+/// The app's own key, set at build time (LASTFM_API_KEY, LASTFM_SECRET): new
+/// keys need Last.fm Pro, but a key keeps scrobbling for free once made.
+pub const BUILTIN: Option<(&str, &str)> = match (option_env!("LASTFM_API_KEY"), option_env!("LASTFM_SECRET")) {
+    (Some(k), Some(s)) if !k.is_empty() && !s.is_empty() => Some((k, s)),
+    _ => None,
+};
 
 fn keychain(key: &str) -> Option<String> {
     keyring::Entry::new(SERVICE, key).ok()?.get_password().ok()
@@ -38,8 +45,8 @@ pub fn status() -> Value {
     std::fs::read_to_string(user_path())
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .map(|v| json!({ "connected": v["name"].is_string(), "name": v["name"] }))
-        .unwrap_or(json!({ "connected": false }))
+        .map(|v| json!({ "connected": v["name"].is_string(), "name": v["name"], "builtin": BUILTIN.is_some() }))
+        .unwrap_or(json!({ "connected": false, "builtin": BUILTIN.is_some() }))
 }
 
 fn agent() -> &'static ureq::Agent {
@@ -114,9 +121,7 @@ pub fn connect(api_key: String, secret: String, notify: impl Fn(Value) + Send + 
             let session = call("auth.getSession", params, &secret)?;
             let key = session["session"]["key"].as_str().ok_or("No session key from Last.fm")?;
             let name = session["session"]["name"].as_str().unwrap_or("").to_string();
-            keychain_set("api_key", &api_key)?;
-            keychain_set("secret", &secret)?;
-            keychain_set("session", key)?;
+            store(&Creds { api_key: api_key.clone(), secret: secret.clone(), session: key.to_string() })?;
             let _ = std::fs::create_dir_all(crate::data_dir());
             std::fs::write(user_path(), json!({ "name": name }).to_string()).map_err(|e| e.to_string())?;
             Ok(name)
@@ -129,7 +134,7 @@ pub fn connect(api_key: String, secret: String, notify: impl Fn(Value) + Send + 
 }
 
 pub fn disconnect() {
-    for k in ["api_key", "secret", "session"] {
+    for k in [ITEM, "api_key", "secret", "session"] {
         keychain_del(k);
     }
     let _ = std::fs::remove_file(user_path());
@@ -146,7 +151,18 @@ fn creds() -> Option<Creds> {
     if !status()["connected"].as_bool().unwrap_or(false) || std::env::var("LASTFM").as_deref() == Ok("0") {
         return None;
     }
-    Some(Creds { api_key: keychain("api_key")?, secret: keychain("secret")?, session: keychain("session")? })
+    if let Some(v) = keychain(ITEM).and_then(|j| serde_json::from_str::<Value>(&j).ok()) {
+        let s = |k: &str| v[k].as_str().map(str::to_string);
+        return Some(Creds { api_key: s("api_key")?, secret: s("secret")?, session: s("session")? });
+    }
+    // connected before one item held all three: a prompt each this once, then moved over
+    let c = Creds { api_key: keychain("api_key")?, secret: keychain("secret")?, session: keychain("session")? };
+    let _ = store(&c);
+    Some(c)
+}
+/// All three in one Keychain item: macOS asks once per item a new build reads.
+fn store(c: &Creds) -> Result<(), String> {
+    keychain_set(ITEM, &json!({ "api_key": c.api_key, "secret": c.secret, "session": c.session }).to_string())
 }
 
 fn send(c: &Creds, method: &str, artist: &str, track: &str, extra: &[(&str, String)]) {

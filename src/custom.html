@@ -371,9 +371,11 @@
       <h2>Last.fm</h2>
       <label class="row"><span>Scrobble to Last.fm</span><span class="toggle"><input type="checkbox" data-setting="lastfm"><span class="slider"></span></span></label>
       <div id="lfmSetup">
+        <details id="lfmOwn" class="lfmOwn"><summary>Use your own API key</summary>
         <div class="buttons"><button class="btn" data-external="https://www.last.fm/api/account/create">Create Last.fm API account</button></div>
         <label class="field"><span>API key</span><input class="textInput" id="lfmKey" autocomplete="off" spellcheck="false"></label>
         <label class="field"><span>Shared secret</span><input class="textInput" id="lfmSecret" type="password" autocomplete="off"></label>
+        <p class="hint">New keys need Last.fm Pro.</p></details>
         <div class="buttons"><button class="btn primary" id="lfmConnect">Connect Last.fm</button></div>
       </div>
       <div id="lfmConnected" hidden><div class="row"><span>Connected as <b id="lfmName"></b></span><button class="btn danger" id="lfmDisconnect">Disconnect</button></div></div>
@@ -3552,6 +3554,9 @@
     if (st.state === 'connected') { $('lfmSecret').value = ''; if (!settings.lastfm) document.querySelector('[data-setting="lastfm"]').click(); }
   };
   window.__lastfmStatus(lastfm);
+  // with the app's key the fields are an option, without it the only way
+  $('lfmOwn').open = !lastfm.builtin;
+  $('lfmOwn').classList.toggle('lfmOwn--only', !lastfm.builtin);
   $('lfmConnect').onclick = () => window.ipc?.postMessage('lastfm:connect:' + JSON.stringify({ key: $('lfmKey').value, secret: $('lfmSecret').value }));
   $('lfmDisconnect').onclick = () => window.ipc?.postMessage('lastfm:disconnect');
   document.querySelectorAll('[data-external]').forEach(a => a.onclick = e => { e.preventDefault(); window.ipc?.postMessage('open:' + a.dataset.external); });

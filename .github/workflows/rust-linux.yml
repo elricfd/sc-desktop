@@ -24,6 +24,9 @@ jobs:
             GH_TOKEN: ${{ github.token }}
             # the Electron app's last release, which tells its users about this client
             ELECTRON_LAST: v2.2.0
+            # the app's Last.fm key (src/lastfm.rs), from the repo's Actions secrets
+            LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+            LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         steps:
             - uses: actions/checkout@v4
             - run:

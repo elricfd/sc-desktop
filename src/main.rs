@@ -605,7 +605,11 @@ fn main() -> wry::Result<()> {
                     });
                 } else if let Some(json) = body.strip_prefix("lastfm:connect:") {
                     let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
-                    let (key, secret) = (v["key"].as_str().unwrap_or("").trim().to_string(), v["secret"].as_str().unwrap_or("").trim().to_string());
+                    let (mut key, mut secret) = (v["key"].as_str().unwrap_or("").trim().to_string(), v["secret"].as_str().unwrap_or("").trim().to_string());
+                    // no key of their own: the app's
+                    if let (true, Some((k, s))) = (key.is_empty() && secret.is_empty(), lastfm::BUILTIN) {
+                        (key, secret) = (k.to_string(), s.to_string());
+                    }
                     if key.is_empty() || secret.is_empty() {
                         return reply(&tabs, format!("window.__lastfmStatus && window.__lastfmStatus({})", serde_json::json!({ "state": "error", "message": "Enter your API key and secret first." })));
                     }

@@ -13,6 +13,8 @@ $out = 'target\release\bundle'
 $zip = "$out\soundcloud-rust-$version-windows-x86_64.zip"
 $setup = "$out\soundcloud-rust-$version-windows-x86_64-setup.exe"
 
+# the app's Last.fm key (src/lastfm.rs); without it users need their own
+if (-not $env:LASTFM_API_KEY -or -not $env:LASTFM_SECRET) { Write-Warning 'LASTFM_API_KEY / LASTFM_SECRET not set, no built-in Last.fm key' }
 cargo build --release
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 New-Item -ItemType Directory -Force $out | Out-Null

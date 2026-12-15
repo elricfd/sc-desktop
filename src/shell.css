@@ -101,6 +101,8 @@ html.poc-oled .pocSettings { --bg-primary: #000; --bg-secondary: #1a1a1a; }
 .pocSettings input:checked + .slider::before { transform: translateX(16px); }
 .pocSettings .field { display: block; padding: 6px 0; }
 .pocSettings .field > span { display: block; margin-bottom: 6px; }
+.pocSettings .lfmOwn > summary { padding: 6px 0; opacity: .7; cursor: pointer; }
+.pocSettings .lfmOwn--only > summary { display: none; }
 .pocSettings .textInput { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: inherit; font: inherit; user-select: text; -webkit-user-select: text; }
 .pocSettings .textInput:focus { outline: none; border-color: var(--accent); }
 .pocSettings .buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 6px; }
