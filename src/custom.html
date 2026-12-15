@@ -108,18 +108,20 @@
      the 80px on the left. ---- */
   :root { --header-bg: #121212; --header-text: #ffffff; --header-accent: #ff5500; --hover-bg: rgba(255, 255, 255, 0.1); }
   body.theme-light { --header-bg: #ffffff; --header-text: #333333; --hover-bg: rgba(0, 0, 0, 0.08); }
-  .pocTitlebar { position: fixed; top: 0; left: 0; right: 0; z-index: 10000; display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; height: 32px; background: var(--header-bg); color: var(--header-text); user-select: none; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; }
+  .pocTitlebar { position: fixed; top: 0; left: 0; right: 0; z-index: 10000; display: grid; grid-template-columns: auto minmax(0, auto) minmax(min-content, 1fr); align-items: center; height: 32px; background: var(--header-bg); color: var(--header-text); user-select: none; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; }
   .pocTitlebar .header-side, .pocTitlebar .header-center { display: flex; align-items: center; min-width: 0; height: 100%; }
   .pocTitlebar .header-side:first-child { padding-left: 80px; }
   .pocTitlebar .header-side:last-child { padding-right: 12px; }
   .pocTitlebar .navigation-controls { display: flex; align-items: center; }
   .pocTitlebar .navigation-controls.hidden { display: none; }
-  .pocTitlebar .nav-button { display: flex; align-items: center; justify-content: center; width: 32px; height: 24px; margin-right: 4px; border-radius: 4px; opacity: .7; transition: all .2s ease; color: var(--header-text); }
+  .pocTitlebar .nav-button { display: flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin-right: 0; border-radius: 4px; opacity: .7; transition: all .2s ease; color: var(--header-text); }
   .pocTitlebar .nav-button:hover { opacity: 1; background: var(--hover-bg); }
   .pocTitlebar .nav-button.disabled { opacity: .3; background: transparent; }
   .pocTitlebar .nav-button.refreshing svg { animation: pocSpin 1s linear infinite; }
   @keyframes pocSpin { to { transform: rotate(360deg); } }
   .pocTitlebar .title-bar { align-self: stretch; flex: 1 1 16px; min-width: 16px; }
+  /* tab sits by the nav buttons, the right side takes the slack */
+  .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
   /* Shrinks in a narrow window instead of running under the search box. */
   .pocTitlebar .tab-group { min-width: 0; max-width: 100%; display: flex; align-items: center; height: 22px; padding: 2px; border-radius: 8px; background: var(--hover-bg); }
   .pocTitlebar .tab { display: flex; align-items: center; gap: 6px; width: 320px; max-width: 100%; min-width: 0; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--hover-bg); overflow: hidden; }
@@ -170,9 +172,7 @@
      bar beside the nav buttons; window buttons at the far right of a frameless
      window, which the page resizes from its edges (WebView2 covers it all). */
   .pocTitlebar .window-controls, .pocEdge { display: none; }
-  body.platform-win .pocTitlebar { grid-template-columns: auto minmax(0, auto) minmax(min-content, 1fr); }
   body.platform-win .pocTitlebar .header-side:first-child { padding-left: 8px; }
-  body.platform-win .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
   body.platform-win .pocTitlebar .header-side:last-child { padding-right: 0; }
   body.platform-win .pocTitlebar .window-controls { display: flex; align-self: stretch; margin-left: 4px; }
   .pocTitlebar .window-controls button { width: 46px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--header-text); font: 10px/1 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; cursor: default; }

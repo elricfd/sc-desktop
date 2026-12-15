@@ -71,7 +71,7 @@
     /* ---- Title bar: the Electron app's header (src/header/header.css), under
        a transparent macOS title bar; the traffic lights sit in the 80px on the left. ---- */
     .pocTitlebar { --poc-bg: #121212; --poc-text: #fff; --poc-hover: rgba(255, 255, 255, .1);
-      position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; height: 32px; background: var(--poc-bg); color: var(--poc-text); user-select: none; -webkit-user-select: none; font: 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; display: grid; grid-template-columns: auto minmax(0, auto) minmax(min-content, 1fr); align-items: center; height: 32px; background: var(--poc-bg); color: var(--poc-text); user-select: none; -webkit-user-select: none; font: 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
     html.poc-oled .pocTitlebar { --poc-bg: #000; }
     html.theme-light .pocTitlebar { --poc-bg: #fff; --poc-text: #333; --poc-hover: rgba(0, 0, 0, .08); border-bottom: 1px solid rgba(0, 0, 0, .08); }
     .pocTitlebar * { box-sizing: border-box; }
@@ -80,10 +80,12 @@
     .pocTitlebar .header-side:last-child { padding-right: 12px; }
     .pocTitlebar .navigation-controls { display: flex; align-items: center; }
     .pocTitlebar .navigation-controls.hidden { display: none; }
-    .pocTitlebar .nav-button { display: flex; align-items: center; justify-content: center; width: 32px; height: 24px; margin-right: 4px; border-radius: 4px; opacity: .7; transition: all .2s ease; color: var(--poc-text); }
+    .pocTitlebar .nav-button { display: flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin-right: 0; border-radius: 4px; opacity: .7; transition: all .2s ease; color: var(--poc-text); }
     .pocTitlebar .nav-button:hover { opacity: 1; background: var(--poc-hover); }
     .pocTitlebar .nav-button.disabled { opacity: .3; background: transparent; }
     .pocTitlebar .title-bar { align-self: stretch; flex: 1 1 16px; min-width: 16px; }
+    /* tab sits by the nav buttons, the right side takes the slack */
+    .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
     .pocTitlebar .tab-group { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 2px; height: 22px; padding: 2px; border-radius: 8px; background: var(--poc-hover); }
     .pocTitlebar .tab { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; width: 150px; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 6px; overflow: hidden; opacity: .7; cursor: default; transition: background-color .15s, opacity .15s; }
     .pocTitlebar .tab:hover { opacity: 1; background: var(--poc-hover); }
@@ -129,7 +131,6 @@
     html.platform-win .pocTitlebar .pocSearch input { width: 100%; min-width: 0; }
     html.platform-win .pocTitlebar .tab-group { overflow: hidden; }
     html.platform-win .pocTitlebar .tab.active { min-width: 90px; }
-    html.platform-win .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
     html.platform-win .pocTitlebar .header-side:last-child { padding-right: 0; }
     html.platform-win .pocTitlebar .window-controls { display: flex; align-self: stretch; margin-left: 4px; }
     .pocTitlebar .window-controls button { width: 46px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--poc-text); font: 10px/1 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; cursor: default; }
