@@ -2056,7 +2056,7 @@
     return out + esc(text.slice(last)).replace(/\n/g, '<br>');
   };
   const paras = t => String(t ?? '').replace(/^\s*\n+|\n+\s*$/g, '').split(/\n{2,}/).filter(Boolean).map(p => `<p>${linkify(p)}</p>`).join('');
-  const shortWait = new Map(), shortCache = new Map(), resolveCache = new Map();
+  const shortWait = new Map(), shortCache = new Map(), shortVal = new Map(), resolveCache = new Map(), resolveVal = new Map();
   window.__scExpanded = ({ url, expanded }) => {
     const fn = shortWait.get(url);
     if (fn) { shortWait.delete(url); fn(expanded || null); }
@@ -2068,13 +2068,13 @@
       const t = setTimeout(() => { shortWait.delete(url); res(null); }, 12000);
       shortWait.set(url, v => { clearTimeout(t); res(v); });
       window.ipc.postMessage('sc:expand:' + url);
-    });
+    }).then(v => { shortVal.set(url, v); return v; });
     shortCache.set(url, p);
     return p;
   };
   const resolveAudible = url => {
     if (resolveCache.has(url)) return resolveCache.get(url);
-    const p = api('/resolve', { url }).catch(() => null);
+    const p = api('/resolve', { url }).catch(() => null).then(v => { resolveVal.set(url, v); return v; });
     resolveCache.set(url, p);
     return p;
   };
@@ -2113,34 +2113,53 @@
     return el;
   }
   function hydrateMessages(root, token) {
-    const mount = (a, card) => {
+    const mountObj = (a, obj, paint = true) => {
+      let card = null;
+      if (obj?.kind === 'track') { const [[t, i]] = addTracks([obj], true); card = soundItem(t, i, null, 'div'); }
+      else if (obj?.kind === 'playlist' || obj?.kind === 'system-playlist') card = playlistSound(obj);
+      if (!card) return;
       const p = a.closest('p');
       if (p && p.textContent.trim() === a.textContent.trim()) p.replaceWith(card);
       else if (p) { (p._lastCard || p).after(card); p._lastCard = card; }
       else a.replaceWith(card);
-      markPlaying();
-      paintSocial();
+      if (paint) { markPlaying(); paintSocial(); }
     };
+    const rewriteShort = (a, expanded) => {
+      const path = scPathOf(expanded);
+      if (path) { a.href = '/' + path; a.dataset.href = path; delete a.dataset.external; }
+      return audibleScUrl(expanded)?.url || null;
+    };
+    // mount cached previews synchronously before first paint so revisiting a thread never flashes raw links
+    let mountedSync = false;
+    for (const a of [...root.querySelectorAll('a[data-sc-preview], a[data-sc-short]')]) {
+      let url = a.dataset.scPreview;
+      if (!url && a.dataset.scShort) {
+        if (!shortVal.has(a.dataset.scShort)) continue;
+        const expanded = shortVal.get(a.dataset.scShort);
+        delete a.dataset.scShort;
+        if (!expanded) continue;
+        url = rewriteShort(a, expanded);
+        if (!url) continue;
+        a.dataset.scPreview = url;
+      }
+      if (url && resolveVal.has(url)) {
+        delete a.dataset.scPreview;
+        const obj = resolveVal.get(url);
+        if (obj) { mountObj(a, obj, false); mountedSync = true; }
+      }
+    }
+    if (mountedSync) { markPlaying(); paintSocial(); }
     const hydrateLink = async a => {
       let url = a.dataset.scPreview;
       if (!url && a.dataset.scShort) {
         const expanded = await expandShort(a.dataset.scShort);
         if (!expanded || token !== viewToken || !a.isConnected) return;
-        const path = scPathOf(expanded);
-        if (path) { a.href = '/' + path; a.dataset.href = path; delete a.dataset.external; }
-        const aud = audibleScUrl(expanded);
-        if (!aud) return;
-        url = aud.url;
+        url = rewriteShort(a, expanded);
       }
       if (!url) return;
       const obj = await resolveAudible(url);
       if (!obj || token !== viewToken || !a.isConnected) return;
-      if (obj.kind === 'track') {
-        const [[t, i]] = addTracks([obj], true);
-        mount(a, soundItem(t, i, null, 'div'));
-      } else if (obj.kind === 'playlist' || obj.kind === 'system-playlist') {
-        mount(a, playlistSound(obj));
-      }
+      mountObj(a, obj);
     };
     const items = [...root.querySelectorAll('.conversationMessages__item')].filter(li => li.querySelector('a[data-sc-preview], a[data-sc-short]'));
     if (!items.length) return;
@@ -2163,25 +2182,49 @@
       <div class="sc-media-content"><div class="conversationMessage__from sc-type-h3 sc-text-h4 sc-truncate">${s.permalink ? link(s.permalink, 'sc-link-dark sc-link-primary', esc(s.username)) : esc(s.username || 'SoundCloud')}</div>
         <div class="conversationMessage__body sc-type-small sc-text-body sc-text-secondary sc-mt-0.5x">${paras(m.content)}</div></div></div></li>`;
   }
-  async function viewMessages(other, token) {
+  async function viewMessages(other, token, force = false) {
+    // reuse mounted inbox when switching conversations so sidebar and thread never flash blank
+    if (!force && $('inbox')?.children.length && $('conv')) {
+      other ??= $('inbox').querySelector('[data-conv]')?.dataset.conv;
+      $('inbox').querySelectorAll('.inboxItem').forEach(el => el.classList.toggle('active', el.dataset.conv === other));
+      if (other) await showConversation(other, token);
+      if (token === viewToken) window.scrollTo(0, 0);
+      return;
+    }
     $('content').innerHTML = `<div class="l-messages-left sc-border-box"><div class="inbox g-box-full lazyLoadingList sc-border-light-right"><div class="send-message-button-container sc-py-1x sc-px-2x"><h1>Messages</h1></div>
       <div class="inbox__listWrapper"><div class="inbox__list g-box-full g-scrollable g-scrollable-v"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="inbox"></ul><div class="lazyLoadingList__sentinel"></div></div></div></div></div>
       <div class="l-messages-main"><div class="conversation sc-pl-2x" id="conv"></div></div>`;
-    $('inbox').onclick = e => { const it = e.target.closest('[data-conv]'); if (it) go('messages/' + it.dataset.conv); };
-    await paged(token, `/users/${me.id}/conversations`, { limit: 20, linked_partitioning: 1 }, page => {
-      other ??= page.collection[0] && otherOf(page.collection[0]); // like theirs, the inbox opens the latest
-      $('inbox').insertAdjacentHTML('beforeend', page.collection.map(c => inboxItem(c, otherOf(c) === other)).join(''));
-    });
+    const ul = $('inbox');
+    ul.onclick = e => {
+      const it = e.target.closest('[data-conv]');
+      if (it && it.dataset.conv !== $('conv')?.dataset.other) go('messages/' + it.dataset.conv);
+    };
+    // key inbox pagination to ul.isConnected so conversation switches keep infinite scroll alive
+    const loadInbox = async (u, first) => {
+      const page = await api(u, first ? { limit: 20, linked_partitioning: 1 } : {});
+      if (!ul.isConnected) return;
+      const active = first ? (other ??= page.collection[0] && otherOf(page.collection[0])) : $('conv')?.dataset.other || other;
+      ul.insertAdjacentHTML('beforeend', page.collection.map(c => inboxItem(c, otherOf(c) === active)).join(''));
+      const s = ul.nextElementSibling;
+      if (page.next_href && s) new IntersectionObserver((e, obs) => {
+        if (e[0].isIntersecting) { obs.disconnect(); loadInbox(page.next_href, false).catch(err => status('Error: ' + err.message)); }
+      }, { rootMargin: '800px' }).observe(s);
+    };
+    await loadInbox(`/users/${me.id}/conversations`, true);
+    if (token !== viewToken) return;
     if (other) await showConversation(other, token);
   }
   async function showConversation(other, token) {
     // No conversation yet (Message on someone you haven't written to): its GET
     // fails (502); show them with an empty thread, the first send starts it.
-    const c = await api(convPath(other)).catch(() => null);
-    const msgs = c ? await api(convPath(other) + '/messages', { limit: 50, linked_partitioning: 1 }) : { collection: [] };
+    const [c, msgs] = await Promise.all([
+      api(convPath(other)).catch(() => null),
+      api(convPath(other) + '/messages', { limit: 50, linked_partitioning: 1 }).catch(() => ({ collection: [] })),
+    ]);
     const u = c ? partner(c) : await api('/users/' + encodeURIComponent(other));
-    if (token !== viewToken) return;
+    if (token !== viewToken || !$('conv')) return;
     const canReply = other !== 'system';
+    $('conv').dataset.other = other;
     $('conv').innerHTML = `<div class="conversation__stickyHeader"><div class="conversation__actions sc-border-box g-z-index-content"><div class="conversationActions sc-py-1x sc-px-2x g-flex-row"><div class="conversationActions__user g-flex-row-centered sc-truncate"><div class="conversationParticipant sc-truncate sc-type-h3 sc-text-h3 sc-pb-1x sc-py-0.75x">${u.permalink ? link(u.permalink, 'sc-link-dark sc-link-primary', esc(u.username)) : esc(u.username || 'SoundCloud')}</div></div></div></div></div>
       <div class="conversation__messages"><div class="conversationMessages sc-mt-1x lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix">${msgs.collection.slice().reverse().map(messageItem).join('')}</ul></div></div>
       ${canReply ? `<div class="composeMessage sc-px-2x sc-pb-2x"><div class="textfield composeTextfield"><div class="textfield__inputWrapper"><textarea id="msgText" class="textfield__input sc-input sc-input-medium" rows="3" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="Write your message and add tracks or playlists"></textarea></div></div>
@@ -2276,15 +2319,15 @@
   const themeName = () => document.body.classList.contains('theme-light') ? 'light' : 'dark';
   // Page title for the title bar pill, and which header tab is selected.
   const PROFILE_TAB_KEYS = new Set([...PROFILE_TABS.map(([k]) => k).filter(Boolean), ...PROFILE_EMBED_TABS]);
-  async function render(path) {
+  async function render(path, force = false) {
     const token = ++viewToken;
     const [p, qs] = path.split('?');
     const parts = p.split('/').filter(Boolean);
-    window.scrollTo(0, 0);
+    if (parts[0] !== 'messages' || force || !$('conv')) window.scrollTo(0, 0);
     if (p === 'search') { const q = new URLSearchParams(qs).get('q') || ''; await viewSearch(q, token); return { title: 'Search', nav: '' }; }
     if (EMBED.test(p)) return viewEmbed(path, token);
     if (p === 'notifications') { await viewNotifications(new URLSearchParams(qs).get('filter') || 'all', token); return { title: 'Notifications', nav: '' }; }
-    if (parts[0] === 'messages') { await viewMessages(parts[1], token); return { title: 'Messages', nav: '' }; }
+    if (parts[0] === 'messages') { await viewMessages(parts[1], token, force); return { title: 'Messages', nav: '' }; }
     if (p === 'discover' || p === '') { await viewHome(token); return { title: 'Home', nav: 'discover' }; }
     if (parts[0] === 'discover' && parts[1] === 'section') return { ...(await viewSection(decodeURIComponent(parts[2] || ''), token)), nav: 'discover' };
     if (p === 'feed') { await viewFeed(token); return { title: 'Feed', nav: 'stream' }; }
@@ -3243,7 +3286,7 @@
   const navStack = [window.__initialPath || 'discover'];
   let navIndex = 0;
   const pathNow = () => navStack[navIndex];
-  async function route() {
+  async function route(force = false) {
     const path = pathNow();
     const search = path.startsWith('search') && new URLSearchParams(path.split('?')[1] || '').get('q');
     $('tabPath').textContent = search ? 'search?q=' + search : path;
@@ -3251,7 +3294,7 @@
     $('refreshBtn').classList.add('refreshing');
     closeMenu(); closeModal(); closeUserCard();
     try {
-      const { title = '', nav = '' } = (await render(path)) || {};
+      const { title = '', nav = '' } = (await render(path, force)) || {};
       if (path !== pathNow()) return;
       $('tabTitle').textContent = title;
       document.title = (title ? title + ' | ' : '') + 'SoundCloud';
@@ -3307,7 +3350,7 @@
       }
     }, { passive: true });
   }
-  $('refreshBtn').onclick = () => route();
+  $('refreshBtn').onclick = () => route(true);
 
   // Title bar: drag the window from empty space, double-click to zoom.
   $('titlebar').addEventListener('mousedown', e => {
@@ -3473,7 +3516,7 @@
   // SoundCloud's shortcuts (where we have the feature).
   document.addEventListener('keydown', e => {
     if ((isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
-      const cmd = { '[': () => $('backBtn').click(), ']': () => $('fwdBtn').click(), r: () => route(), ',': () => toggleSettings(), f: () => $('searchForm').q.focus(), l: () => editUrl() }[e.key];
+      const cmd = { '[': () => $('backBtn').click(), ']': () => $('fwdBtn').click(), r: () => route(true), ',': () => toggleSettings(), f: () => $('searchForm').q.focus(), l: () => editUrl() }[e.key];
       if (cmd) { e.preventDefault(); cmd(); }
       return;
     }
