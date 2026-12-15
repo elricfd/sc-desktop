@@ -3300,6 +3300,9 @@
   $('toggle').onclick = togglePlay;
   $('next').onclick = () => step(1);
   $('prev').onclick = () => audio.currentTime > 3 ? seekTo(0) : step(-1);
+  // headphone double/triple tap and media keys; webkit only sends next/previous with these set
+  navigator.mediaSession?.setActionHandler('nexttrack', () => $('next').click());
+  navigator.mediaSession?.setActionHandler('previoustrack', () => $('prev').click());
   $('mute').onclick = toggleMute;
   $('shuffle').onclick = () => {
     shuffle = !shuffle;
