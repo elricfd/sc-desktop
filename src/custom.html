@@ -2261,11 +2261,50 @@
     const st = w.document.createElement('style');
     // (secure.soundcloud.com's sign-in form keeps a light colour scheme: a frame whose scheme differs
     // from the page around it gets an opaque white background, the bars around the form)
-    st.textContent = 'iframe[src*="secure.soundcloud.com"] { color-scheme: normal !important; background: transparent !important; } header.header, .playControls, .l-footer, .l-product-banners { display: none !important; } #app .l-container.l-content, #content { padding-top: 0 !important; } .l-top { top: 0 !important; }'; // .l-top: pinned under their (hidden) 46px header
+    st.textContent = 'iframe[src*="secure.soundcloud.com"] { color-scheme: normal !important; background: transparent !important; } header.header, .playControls, .l-footer, .l-product-banners { display: none !important; } #app .l-container.l-content, #content { padding-top: 0 !important; } .l-top { top: 0 !important; } .webiIframeV2Layout.playerVisible:not(.fullScreen) { height: 100% !important; }'; // .l-top: pinned under their (hidden) 46px header; webi: room left for their hidden player
     w.document.documentElement.appendChild(st);
     w.document.documentElement.style.colorScheme = themeName();
     const P = w.HTMLMediaElement.prototype, play = P.play;
     P.play = function () { frameMedia.add(this); audio.pause(); return play.apply(this, arguments); };
+    // /n/ pages (Artist Studio, upload) ask their hidden player to play: ours plays instead.
+    // capture on the target runs before their shell's own listener
+    w.addEventListener('message', e => {
+      const d = e.data;
+      // a (re)loaded /n/ page gets our state after their shell's own seed
+      if (d?.kind === 'ready') { w.__pocWebiUrn = undefined; setTimeout(syncWebi); return; }
+      if (!['play-track-urn', 'play-source', 'play', 'pause', 'seek'].includes(d?.kind)) return;
+      e.stopImmediatePropagation();
+      playFromWebi(d).catch(err => status('Error: ' + err.message));
+    }, true);
+    // posted from their realm, so the /n/ page sees its parent as the sender
+    try { w.__pocToWebi = w.eval('m => document.querySelectorAll("iframe[data-webi-embed-id]").forEach(f => f.contentWindow?.postMessage(m, location.origin))'); } catch {}
+  }
+  // the /n/ page's play icons follow its parent's player, theirs hidden: tell it about ours
+  function syncWebi() {
+    const t = current(), urn = t ? 'soundcloud:tracks:' + t.id : null;
+    const track = t && { urn, fullDuration: t.full_duration ?? t.duration ?? 0, permalinkUrl: t.permalink_url ?? '', title: t.title ?? '', artworkUrl: t.artwork_url ?? null, user: { username: t.user?.username ?? '', permalinkUrl: t.user?.permalink_url ?? '' } };
+    const state = { isPlayable: !!t, isLoading: trackLoading, isPlaying: !audio.paused, isActuallyPlaying: !audio.paused && !trackLoading, playbackPosition: audio.currentTime * 1000, isMuted: audio.muted, volume: audio.volume, lastUpdate: Date.now() };
+    document.querySelectorAll('.pocEmbed').forEach(f => {
+      try {
+        const w = f.contentWindow, send = w.__pocToWebi;
+        if (!send) return;
+        if (w.__pocWebiUrn !== urn) { w.__pocWebiUrn = urn; send({ kind: 'set-current-track', track, source: null }); }
+        send({ kind: 'sync-playback-state', playbackState: state });
+      } catch {} // frame left soundcloud.com
+    });
+  }
+  ['play', 'pause', 'playing', 'waiting', 'seeked', 'ended'].forEach(ev => audio.addEventListener(ev, syncWebi));
+  const urnId = u => Number(String(u).split(':').pop());
+  async function playFromWebi(d) {
+    if (d.kind === 'pause') return audio.pause();
+    if (d.kind === 'play') return audio.play();
+    if (d.kind === 'seek') return trackDur && seekTo(d.time / 1000 / trackDur);
+    const start = d.trackUrn || d.startTrack?.trackUrn, src = d.source || {};
+    if (current() && current().id === urnId(start)) return audio.play();
+    const urns = src.kind === 'track-list' ? src.trackUrns
+      : src.kind === 'playlist' ? (await api('/playlists/' + urnId(src.urn))).tracks.map(t => t.id) : [start];
+    const tracks = await fullTracks(urns.map(u => ({ id: urnId(u) })));
+    await playList(tracks, null, Math.max(0, tracks.findIndex(t => t.id === urnId(start))));
   }
   audio.addEventListener('play', () => frameMedia.forEach(m => { try { m.pause(); } catch {} }));
   // A frame shows once its page has drawn its own background (not white),
@@ -2280,6 +2319,11 @@
     } catch { f.classList.add('pocReady'); } // another origin: no way to tell
   }), 100);
   function viewEmbed(path, token) {
+    // free plan marked as picked: their upload flow stops opening the Artist Pro checkout
+    try {
+      const k = 'V2::local::free-plan-picked', s = JSON.parse(localStorage.getItem(k) || '{}');
+      if (!s.free_plan_picked_explicitly) localStorage.setItem(k, JSON.stringify({ ...s, free_plan_picked_explicitly: 'True' }));
+    } catch {}
     $('content').innerHTML = `<iframe class="pocEmbed" title="SoundCloud" src="/${esc(path)}"></iframe>`;
     $('content').style.setProperty('--poc-player', $('playControls').offsetHeight + 'px');
     const f = $('content').firstElementChild, born = Date.now();
