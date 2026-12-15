@@ -1395,6 +1395,15 @@
     if ($('profLikes')) $('profLikes').append(...addTracks(likeTracks, true).map(([t, i]) => soundBadge(t, i, 'soundBadgeList__item')));
     markPlaying();
   }
+  // header image over the placeholder gradient once loaded
+  // sndcdn's cloudfront often 504s an uncached header after seconds, a retry moments later hits its cache
+  // t2480x520 is the size soundcloud.com requests, so most often cached already
+  function profileBanner(el, src, tries = 0) {
+    const img = new Image();
+    img.onload = () => { el.style.background = `url(${JSON.stringify(src)}) center/cover`; };
+    img.onerror = () => { if (tries < 4 && el.isConnected) setTimeout(() => profileBanner(el, src, tries + 1), 1000 * (tries + 1)); };
+    img.src = src;
+  }
   async function viewProfile(permalink, tab, token) {
     if (PROFILE_EMBED_TABS.has(tab)) return viewEmbed(permalink + '/' + tab, token);
     const u = await api('/resolve', { url: 'https://soundcloud.com/' + permalink });
@@ -1408,12 +1417,13 @@
         <div class="profileHeaderInfo__avatar sc-media-image sc-mr-4x"><div class="image image__noOutline sc-artwork image__rounded m-loaded" style="height:198px;width:198px"><span style="background-image:url(${esc((u.avatar_url || '').replace('-large.', '-t500x500.'))});width:198px;height:198px;opacity:1" class="sc-artwork image__rounded image__full"></span></div></div>
         <div class="profileHeaderInfo__content sc-media-content"><h2 class="profileHeaderInfo__userName g-type-shrinkwrap-block g-type-shrinkwrap-large-primary sc-text-h1 theme-dark">${esc(u.username)}${u.verified ? `<div style="display:inline-block"><span class="verifiedBadge profileHeaderInfo__verifiedBadge sc-ml-1x theme-light">${icon('verified')}</span></div>` : ''}</h2>
           ${[u.full_name, [u.city, u.country_code].filter(Boolean).join(', ')].filter(Boolean).map(t => `<h3 class="profileHeaderInfo__additional g-type-shrinkwrap-block g-type-shrinkwrap-large-secondary sc-mt-1x">${esc(t)}</h3>`).join('')}</div></div></div>
-      <div class="profileHeaderBackground" style="${banner ? `background:url(${esc(banner)}) center/cover` : 'background:linear-gradient(315deg,#8a8f8c 0%,#2e2f2c 100%)'}"></div></div></div>
+      <div class="profileHeaderBackground" id="profBanner" style="background:linear-gradient(315deg,#8a8f8c 0%,#2e2f2c 100%)"></div></div></div>
       <div class="l-vertical-bar"><div class="userInfoBar sc-px-2x"><div class="userInfoBar__tabs"><ul class="profileTabs g-tabs g-tabs-medium">${tabs}</ul></div>
         <div class="userInfoBar__buttons"><div class="sc-button-group">${u.station_permalink ? link('discover/sets/' + u.station_permalink, 'sc-button-startstation sc-button-secondary sc-button sc-button-medium sc-button-responsive', `<div>${icon('profStation') || icon('station')}</div><span class="sc-button-label">Station</span>`, 'Go to station') : ''}${own ? '' : `<button type="button" data-follow="${u.id}" class="sc-button-follow sc-button sc-button-medium sc-button-responsive sc-button-cta sc-button-primary${following ? ' sc-button-selected' : ''}" title="Follow"><div>${icon('follow')}</div><span class="sc-button-label">${following ? 'Following' : 'Follow'}</span></button>`}<button type="button" id="profShare" class="sc-button-share sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Share"><div>${icon('share')}</div><span class="sc-button-label">Share</span></button>${own ? `<button type="button" id="profEdit" class="sc-button-edit editProfileButton sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Edit"><div>${icon('edit')}</div><span class="sc-button-label">Edit</span></button>` : link('messages/' + u.id, 'sc-button-secondary sc-button sc-button-medium sc-button-icon sc-button-responsive sc-button-message', `<div>${icon('message') || icon('envelope')}</div><span class="sc-button-label sc-visuallyhidden">Message</span>`, 'Send a message')}</div></div></div></div>
       <div class="l-fluid-fixed"><div class="l-main l-user-main sc-border-light-right"><div class="userMain"><div class="userMain__content"><div class="userStream lazyLoadingList">
         ${tab === '' ? '<h3 class="userstream__header sc-px-2x sc-py-1x sc-mt-2x sc-text-h2">Recent</h3>' : ''}<div class="userStream__list">${tab === 'albums' || tab === 'sets' ? '<div class="badgeList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="plist"></ul></div>' : '<ul class="soundList sc-list-nostyle" id="plist"></ul>'}</div><div class="lazyLoadingList__sentinel"></div></div></div></div></div>
         <div class="l-sidebar-right l-user-sidebar-right"><div class="userSidebar sc-clearfix" id="profSidebar"></div></div></div></div>`;
+    if (banner) profileBanner($('profBanner'), banner.replace(/-original\.(\w+)$/, '-t2480x520.$1'));
     $('profShare').onclick = () => openShare(u);
     if (own) $('profEdit').onclick = () => openEditProfile(u);
     const list = $('plist');
