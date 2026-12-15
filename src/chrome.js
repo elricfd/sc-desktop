@@ -94,6 +94,7 @@
     .pocTitlebar .tab-close:hover { background: var(--poc-hover); }
     .pocTitlebar .tab:hover .tab-close, .pocTitlebar .tab.active .tab-close { display: flex; }
     .pocTitlebar .tab-group.single .tab-close { display: none; } /* the last tab is the window */
+    .pocTitlebar .tab-group.single { padding: 0; background: none; } /* one tab: a plain field like search */
     .pocTitlebar .tab.editing .tab-close { display: none; }
     .pocTitlebar .pocNewTab { flex: none; margin: 0 0 0 4px; width: 24px; }
     .pocTitlebar .tab-icon { flex: none; width: 16px; height: 16px; border-radius: 3px; }
