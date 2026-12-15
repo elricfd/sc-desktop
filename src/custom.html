@@ -2261,7 +2261,7 @@
     const st = w.document.createElement('style');
     // (secure.soundcloud.com's sign-in form keeps a light colour scheme: a frame whose scheme differs
     // from the page around it gets an opaque white background, the bars around the form)
-    st.textContent = 'iframe[src*="secure.soundcloud.com"] { color-scheme: normal !important; background: transparent !important; } header.header, .playControls, .l-footer, .l-product-banners { display: none !important; } #app .l-container.l-content, #content { padding-top: 0 !important; } .l-top { top: 0 !important; } .webiIframeV2Layout.playerVisible:not(.fullScreen) { height: 100% !important; }'; // .l-top: pinned under their (hidden) 46px header; webi: room left for their hidden player
+    st.textContent = 'iframe[src*="secure.soundcloud.com"] { color-scheme: normal !important; background: transparent !important; } iframe.webiIframe { color-scheme: normal !important; } header.header, .playControls, .l-footer, .l-product-banners { display: none !important; } #app .l-container.l-content, #content { padding-top: 0 !important; } .l-top { top: 0 !important; } .webiIframeV2Layout.playerVisible:not(.fullScreen) { height: 100% !important; }'; // .l-top: pinned under their (hidden) 46px header; webi: room left for their hidden player
     w.document.documentElement.appendChild(st);
     w.document.documentElement.style.colorScheme = themeName();
     const P = w.HTMLMediaElement.prototype, play = P.play;
@@ -2324,6 +2324,8 @@
       const k = 'V2::local::free-plan-picked', s = JSON.parse(localStorage.getItem(k) || '{}');
       if (!s.free_plan_picked_explicitly) localStorage.setItem(k, JSON.stringify({ ...s, free_plan_picked_explicitly: 'True' }));
     } catch {}
+    // their server picks the /n/ frame's first theme from this cookie: ours, so it doesn't load white
+    document.cookie = `sc_theme=${themeName()}; max-age=34560000; path=/; domain=soundcloud.com; secure; samesite=lax`;
     $('content').innerHTML = `<iframe class="pocEmbed" title="SoundCloud" src="/${esc(path)}"></iframe>`;
     $('content').style.setProperty('--poc-player', $('playControls').offsetHeight + 'px');
     const f = $('content').firstElementChild, born = Date.now();
