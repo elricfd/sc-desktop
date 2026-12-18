@@ -183,7 +183,10 @@
           <label class="row"><span>Minimize to tray</span><span class="toggle"><input type="checkbox" data-setting="minimizeToTray"><span class="slider"></span></span></label>
           ${isLinux ? '<p class="hint">On GNOME, needs an AppIndicator extension.</p>' : ''}
           <h2>Theme</h2>
-          <div class="row"><span>Theme</span><select data-setting="theme"><option value="dark">Dark</option><option value="oled">OLED (true black)</option><option value="light">Light</option><option value="system">Match system</option></select></div></section>
+          <div class="row"><span>Theme</span><select data-setting="theme"><option value="dark">Dark</option><option value="oled">OLED (true black)</option><option value="light">Light</option><option value="system">Match system</option></select></div>
+          ${window.__sink ? `<h2>Playback</h2>
+          <div class="row"><span>Output device</span><select class="pocSink"><option value="">System default</option></select></div>
+          <p class="hint">To list devices, SoundCloud gets microphone access in this app; it can't turn the microphone on.</p>` : ''}</section>
         <section data-tab="downloads" hidden><h2>Downloads</h2>
           <label class="field"><span>Folder</span><input class="textInput" data-setting="downloadFolder" placeholder="Your Downloads folder" spellcheck="false"></label>
           <div class="buttons"><button class="btn" data-dl-open>Open folder</button></div>
@@ -544,8 +547,10 @@
     lfm('connect').onclick = () => post('lastfm:connect:' + JSON.stringify({ key: lfm('key').value, secret: lfm('secret').value }));
     lfm('disconnect').onclick = () => post('lastfm:disconnect');
     panel.querySelectorAll('[data-external]').forEach(a => a.onclick = e => { e.preventDefault(); post('open:' + a.dataset.external); });
+    const syncSink = window.__scShell.initSink(panel.querySelector('.pocSink'), v => { settings.audioOutput = v; post('settings:' + JSON.stringify(settings)); });
     window.__chromeState = (saved, fm) => {
       Object.assign(settings, saved);
+      syncSink(settings.audioOutput);
       showSettings();
       applySettings();
       window.__lastfmStatus(fm);

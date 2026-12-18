@@ -641,6 +641,13 @@ fn main() -> wry::Result<()> {
                             let _ = v.evaluate_script(&format!("window.__chromeState && window.__chromeState({new}, {})", lastfm::status()));
                         }
                     }
+                } else if let Some(verb) = body.strip_prefix("audio:") {
+                    #[cfg(target_os = "windows")]
+                    if let Some(v) = tabs.iter().find(|t| t.id == from).and_then(|t| t.view.as_ref()) {
+                        audio_permission(v, verb == "allow");
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    let _ = verb;
                 } else if let Some(url) = body.strip_prefix("open:") {
                     // links meant for the browser
                     if url.starts_with("https://") {
@@ -1019,6 +1026,7 @@ fn build_tab(
             .with_initialization_script(
                 "(() => { const r = navigator.requestMediaKeySystemAccess?.bind(navigator); if (r) navigator.requestMediaKeySystemAccess = (ks, c) => /widevine/i.test(ks) ? Promise.reject(new DOMException('Unsupported keySystem or supportedConfigurations.', 'NotSupportedError')) : r(ks, c); })();",
             )
+            .with_initialization_script(include_str!("sink.js"))
     };
     // WebKitGTK: its own user agent (an X11 Safari-like one); EME is whatever
     // GStreamer decryptors are installed.
@@ -1379,6 +1387,40 @@ fn load_custom(webview: &wry::WebView, settings: &serde_json::Value, initial_url
     })();
     if let Err(e) = result {
         eprintln!("custom ui: could not load: {e}");
+    }
+}
+
+/// Microphone permission for soundcloud.com in this tab's profile: Chromium
+/// shows output device ids only to a site holding it (sink.js picks the
+/// device and keeps getUserMedia from the page). `allow` false puts it back.
+#[cfg(target_os = "windows")]
+fn audio_permission(webview: &wry::WebView, allow: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, COREWEBVIEW2_PERMISSION_STATE_ALLOW, COREWEBVIEW2_PERMISSION_STATE_DEFAULT, ICoreWebView2_13,
+        ICoreWebView2Profile4,
+    };
+    use webview2_com::SetPermissionStateCompletedHandler;
+    use windows::core::{HSTRING, Interface};
+    use wry::WebViewExtWindows;
+    let wv = webview.webview();
+    let page = wv.clone();
+    let result = (|| -> windows::core::Result<()> {
+        let profile = unsafe { wv.cast::<ICoreWebView2_13>()?.Profile()? }.cast::<ICoreWebView2Profile4>()?;
+        // the page waits on this, so it hears back even on failure
+        let done = SetPermissionStateCompletedHandler::create(Box::new(move |r| {
+            if let Err(e) = &r {
+                eprintln!("audio: permission not set: {e}");
+            }
+            if allow {
+                unsafe { page.ExecuteScript(&HSTRING::from("window.__audioAllowed && window.__audioAllowed()"), None)? };
+            }
+            Ok(())
+        }));
+        let state = if allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DEFAULT };
+        unsafe { profile.SetPermissionState(COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, &HSTRING::from("https://soundcloud.com"), state, &done) }
+    })();
+    if let Err(e) = result {
+        eprintln!("audio: permission not set: {e}");
     }
 }
 

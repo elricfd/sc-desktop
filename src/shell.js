@@ -38,6 +38,40 @@
     });
   }
 
+  // output device picker (sink.js); the list needs mic permission, so it loads when opened
+  // returns sync(saved), for settings changed elsewhere
+  function initSink(select, save) {
+    const sink = window.__sink;
+    if (!sink || !select) return () => {};
+    let saved = '', loaded = false;
+    const fill = (devices, id) => {
+      select.replaceChildren(new Option('System default', ''), ...devices.map(d => new Option(d.label || 'Unnamed device', d.deviceId)));
+      select.value = id;
+    };
+    const load = async () => { fill(await sink.list(), select.value); loaded = true; };
+    select.addEventListener('pointerdown', e => {
+      if (loaded) return;
+      e.preventDefault();
+      // showPicker throws once the click's activation has lapsed; the list is filled, a second click opens it
+      load().then(() => { try { select.showPicker(); } catch {} });
+    });
+    select.addEventListener('focus', () => { if (!loaded) load(); });
+    select.addEventListener('change', () => {
+      saved = select.value ? { id: select.value, label: select.selectedOptions[0].textContent } : '';
+      if (!saved) loaded = false; // permission goes back, so the list goes too
+      sink.use(saved);
+      save(saved);
+    });
+    const sync = s => {
+      if (JSON.stringify(s || '') === JSON.stringify(saved)) return;
+      saved = s || '';
+      if (!saved) { loaded = false; fill([], ''); sink.use(''); return; }
+      fill([{ deviceId: saved.id, label: saved.label }], saved.id);
+      sink.use(saved).then(id => { if (id) select.value = id; else select.value = ''; });
+    };
+    return sync;
+  }
+
   function initToast() {
     window.__downloadStatus = msg => {
       const t = document.querySelector('.pocToast') || document.body.appendChild(Object.assign(make('div', 'pocToast'), { role: 'status' }));
@@ -299,5 +333,5 @@
     suggest.addEventListener('click', e => { const r = e.target.closest('.pocSuggestRow'); if (r) pickRow(r); });
   }
 
-  window.__scShell = { icon, make, DL_ICON, initScrollbar, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
+  window.__scShell = { icon, make, DL_ICON, initScrollbar, initSink, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
 })();

@@ -354,7 +354,10 @@
       <label class="row"><span>Minimize to tray</span><span class="toggle"><input type="checkbox" data-setting="minimizeToTray"><span class="slider"></span></span></label>
       <p class="hint" id="trayHint">On GNOME, needs an AppIndicator extension.</p>
       <h2>Theme</h2>
-      <div class="row"><span>Theme</span><select data-setting="theme"><option value="dark">Dark</option><option value="oled">OLED (true black)</option><option value="light">Light</option><option value="system">Match system</option></select></div></section>
+      <div class="row"><span>Theme</span><select data-setting="theme"><option value="dark">Dark</option><option value="oled">OLED (true black)</option><option value="light">Light</option><option value="system">Match system</option></select></div>
+      <div id="sinkSettings" hidden><h2>Playback</h2>
+      <div class="row"><span>Output device</span><select id="sinkSelect"><option value="">System default</option></select></div>
+      <p class="hint">To list devices, SoundCloud gets microphone access in this app; it can't turn the microphone on.</p></div></section>
     <section data-tab="downloads" hidden><h2>Downloads</h2>
       <label class="field"><span>Folder</span><input class="textInput" data-setting="downloadFolder" placeholder="Your Downloads folder" spellcheck="false"></label>
       <div class="buttons"><button class="btn" id="dlOpenFolder">Open folder</button></div>
@@ -3478,6 +3481,8 @@
   if (window.__appVersion) $('appVersion').textContent = `Version: ${window.__appVersion}`;
   $('trayHint').hidden = !isLinux;
   $('dlOpenFolder').onclick = () => window.ipc?.postMessage('downloads:open-folder');
+  $('sinkSettings').hidden = !window.__sink;
+  window.__scShell.initSink($('sinkSelect'), v => { settings.audioOutput = v; window.ipc?.postMessage('settings:' + JSON.stringify(settings)); })(settings.audioOutput);
   accountRows(document.querySelector('.pocAccountsList'), 'pocAccountsItem');
   window.__openSettings = () => toggleSettings(true); // the tray's Settings
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
