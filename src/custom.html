@@ -1836,7 +1836,8 @@
       const timestamp = replyTs != null ? replyTs : (current()?.id === t.id ? Math.round(audio.currentTime * 1000) : 0);
       inp.disabled = true;
       try {
-        const created = await api(`/tracks/${t.id}/comments`, {}, true, 'POST', { comment: { body, timestamp } });
+        // The v2 comment endpoint takes flat form fields, unlike the public API's nested JSON.
+        const created = await api(`/tracks/${t.id}/comments`, {}, true, 'POST', new URLSearchParams({ body, timestamp }));
         allComments.unshift(created || { id: Date.now(), body, timestamp, created_at: new Date().toISOString(), user: me });
         t.comment_count = (t.comment_count || 0) + 1;
         $('trackCommentsCount').textContent = `${t.comment_count.toLocaleString()} Comments`;
