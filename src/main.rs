@@ -59,6 +59,7 @@ enum Ev {
     // run in every tab (statuses, the downloads list), or in the shown one (stdin)
     Js(String),
     JsActive(String),
+    UpdateResult(serde_json::Value),
     Snap(String),
     Place(f64, f64, f64, f64),
     // a tab's IPC message; handled here, where the window and tabs live
@@ -265,6 +266,7 @@ fn main() -> wry::Result<()> {
         STACK.with(|s| s.set(stack).ok());
     }
     let update_ready = updater::Ready::default();
+    let mut checking_updates = false;
     if setting("autoUpdate") && std::env::var("UPDATES").as_deref() != Ok("0") {
         let p = proxy.clone();
         updater::start(data_dir(), update_ready.clone(), move |msg| {
@@ -446,6 +448,10 @@ fn main() -> wry::Result<()> {
                 dls.cancel_all();
                 updater::install(&update_ready);
             }
+            Event::UserEvent(Ev::UpdateResult(result)) => {
+                checking_updates = false;
+                let _ = proxy.send_event(Ev::Js(format!("window.__updateResult && window.__updateResult({result})")));
+            }
             Event::UserEvent(Ev::Js(js)) => {
                 for t in &tabs {
                     if let Some(v) = &t.view {
@@ -586,6 +592,15 @@ fn main() -> wry::Result<()> {
                         let _ = np_tx.send(np.to_string());
                     }
                     let _ = fm_tx.send(np.to_string());
+                } else if body == "updates:check" {
+                    // All tabs receive the result of one in-flight manual check.
+                    if !checking_updates {
+                        checking_updates = true;
+                        let (p, ready) = (proxy.clone(), update_ready.clone());
+                        std::thread::spawn(move || {
+                            let _ = p.send_event(Ev::UpdateResult(updater::manual_status(&ready)));
+                        });
+                    }
                 } else if body == "sc:refresh-keys" {
                     let p = proxy.clone();
                     std::thread::spawn(move || {

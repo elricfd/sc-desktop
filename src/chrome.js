@@ -217,7 +217,7 @@
           <p class="hint">Requires restart.</p>
           <h2>Updates</h2>
           <label class="row"><span>Automatic updates</span><span class="toggle"><input type="checkbox" data-setting="autoUpdate"><span class="slider"></span></span></label>
-          <p class="hint"><span class="pocVersion"></span></p></section>
+          <div class="pocUpdates"></div></section>
       </main>
     </aside>
     <aside class="pocDownloads" hidden>
@@ -431,7 +431,7 @@
 
     // --- Settings: saved by the Rust side (settings.json).
     const settings = { navButtons: true, downloadButton: true, downloadBarButton: true, downloadUseAccount: true, downloadFolder: '', downloadTemplate: '', downloadPlaylistFolder: '', minimizeToTray: true, autoUpdate: true, theme: 'dark', discord: true, adblock: true };
-    if (window.__appVersion) panel.querySelector('.pocVersion').textContent = `Version: ${window.__appVersion}`;
+    window.__scShell.initUpdates(panel);
     const darkQuery = matchMedia('(prefers-color-scheme: dark)');
     function applySettings() {
       $('.navigation-controls').classList.toggle('hidden', !settings.navButtons);

@@ -72,6 +72,30 @@
     return sync;
   }
 
+  function initUpdates(panel) {
+    const box = panel.querySelector('.pocUpdates');
+    const row = box.appendChild(make('div', 'row'));
+    const check = make('button', 'btn', 'Check for updates');
+    const status = box.appendChild(make('p', 'hint'));
+    status.setAttribute('role', 'status');
+    row.append(make('span', 'hint', `Version ${window.__appVersion}`), check);
+    check.onclick = () => {
+      if (check.disabled) return;
+      check.disabled = true;
+      status.textContent = 'Checking for updates…';
+      post('updates:check');
+    };
+    window.__updateResult = ({ message, version }) => {
+      check.disabled = false;
+      status.textContent = message;
+      if (version) {
+        const view = make('button', 'btn', 'View release');
+        view.onclick = () => post('open:https://github.com/elricfd/sc-desktop/releases/tag/rust-v' + encodeURIComponent(version));
+        status.append(' ', view);
+      }
+    };
+  }
+
   function initToast() {
     window.__downloadStatus = msg => {
       const t = document.querySelector('.pocToast') || document.body.appendChild(Object.assign(make('div', 'pocToast'), { role: 'status' }));
@@ -338,5 +362,5 @@
     suggest.addEventListener('click', e => { const r = e.target.closest('.pocSuggestRow'); if (r) pickRow(r); });
   }
 
-  window.__scShell = { icon, make, DL_ICON, initScrollbar, initSink, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
+  window.__scShell = { icon, make, DL_ICON, initScrollbar, initSink, initUpdates, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
 })();

@@ -80,15 +80,36 @@ fn get(url: &str) -> Result<ureq::Body, String> {
     Ok(res.into_body())
 }
 
-/// The newest release above ours, downloaded and checked: (version, path).
-fn check(dir: &Path, target: &Path) -> Result<Option<(String, PathBuf)>, String> {
-    let feed = std::env::var("UPDATE_FEED").unwrap_or_else(|_| FEED.into()); // for tests
-    let releases: serde_json::Value = serde_json::from_str(&get(&feed)?.read_to_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    let current = parse_version(env!("CARGO_PKG_VERSION"));
+/// Manual checks only read the feed, including in development builds.
+pub fn manual_status(ready: &Ready) -> serde_json::Value {
+    if ready.lock().unwrap().is_some() {
+        return serde_json::json!({ "message": "Update downloaded. Quit the app to install it." });
+    }
+    match latest_release() {
+        Ok(Some((version, _))) => serde_json::json!({ "message": format!("Version {version} is available."), "version": version }),
+        Ok(None) => serde_json::json!({ "message": "You’re up to date." }),
+        Err(e) => {
+            eprintln!("updater: {e}");
+            serde_json::json!({ "message": "Couldn’t check for updates. Try again later." })
+        }
+    }
+}
+
+fn latest_release() -> Result<Option<(String, String)>, String> {
+    let feed = std::env::var("UPDATE_FEED").unwrap_or_else(|_| FEED.into());
+    let mut response = ureq::get(&feed)
+        .header("User-Agent", "sc-desktop-rust-updater")
+        .config().timeout_global(Some(std::time::Duration::from_secs(20))).build()
+        .call().map_err(|e| e.to_string())?;
+    let text = response.body_mut().read_to_string().map_err(|e| e.to_string())?;
+    let releases: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    select_release(&releases, env!("CARGO_PKG_VERSION"), &asset_name())
+}
+
+fn select_release(releases: &[serde_json::Value], current: &str, want: &str) -> Result<Option<(String, String)>, String> {
+    let current = parse_version(current);
     let best = releases
-        .as_array()
-        .into_iter()
-        .flatten()
+        .iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
         .filter_map(|r| {
             let v = r["tag_name"].as_str()?.strip_prefix(TAG)?;
@@ -97,22 +118,27 @@ fn check(dir: &Path, target: &Path) -> Result<Option<(String, PathBuf)>, String>
         })
         .max_by(|a, b| a.1.cmp(&b.1));
     let Some((version, _, release)) = best else { return Ok(None) };
-    let want = asset_name();
-    let Some(url) = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(&want))).and_then(|a| a["browser_download_url"].as_str()) else {
+    let Some(url) = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(want))).and_then(|a| a["browser_download_url"].as_str()) else {
         return Err(format!("release {version} has no {want}"));
     };
 
+    Ok(Some((version.to_string(), url.to_string())))
+}
+
+/// The newest release above ours, downloaded and checked.
+fn check(dir: &Path, target: &Path) -> Result<Option<(String, PathBuf)>, String> {
+    let Some((version, url)) = latest_release()? else { return Ok(None) };
     let work = dir.join("update");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let out = work.join(version);
+    let out = work.join(&version);
     if appimage().is_some() {
         // the download is the file to install
         std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-        download(url, &out.join("SoundCloud.AppImage"))?;
+        download(&url, &out.join("SoundCloud.AppImage"))?;
     } else {
         let zip = work.join("update.zip");
-        download(url, &zip)?;
+        download(&url, &zip)?;
         unzip(&zip, &out)?;
     }
     // the app in the zip, whatever it's called (the installed copy may have been renamed);
@@ -124,7 +150,7 @@ fn check(dir: &Path, target: &Path) -> Result<Option<(String, PathBuf)>, String>
         .find(|p| if cfg!(target_os = "linux") { p.is_file() } else { p.extension().is_some_and(|x| x == want) })
         .ok_or_else(|| format!("no .{want} in the update"))?;
     verify(target, &new)?;
-    Ok(Some((version.to_string(), new)))
+    Ok(Some((version, new)))
 }
 
 fn download(url: &str, to: &Path) -> Result<(), String> {
@@ -217,6 +243,18 @@ fn cleanup(target: &Path) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn update_feed() {
+        let releases = [
+            serde_json::json!({"tag_name":"rust-v0.2.6","assets":[{"name":"client-mac.zip","browser_download_url":"https://example.org/app"}]}),
+            serde_json::json!({"tag_name":"rust-v0.2.7","draft":true}),
+            serde_json::json!({"tag_name":"v2.2.0"}),
+        ];
+        assert_eq!(super::select_release(&releases, "0.2.5", "mac.zip").unwrap(), Some(("0.2.6".into(), "https://example.org/app".into())));
+        assert_eq!(super::select_release(&releases, "0.2.6", "mac.zip").unwrap(), None);
+        assert!(super::select_release(&releases, "0.2.5", "windows.zip").is_err());
+    }
+
     #[test]
     fn versions() {
         assert!(super::newer("0.1.1", "0.1.0"));
