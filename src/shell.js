@@ -113,6 +113,10 @@
     const toggle = force => {
       panel.hidden = !(force ?? panel.hidden);
       if (!panel.hidden) post('downloads:get');
+      else {
+        lastItems = [];
+        dlList.replaceChildren();
+      }
     };
     const bytes = b => {
       const u = ['B', 'KB', 'MB', 'GB'];
@@ -132,12 +136,13 @@
     const expanded = new Set();
     let lastItems = [], lastRunning = 0;
     window.__downloads = items => {
-      lastItems = items;
       const running = items.filter(isActive).length;
       if (running > lastRunning && panel.hidden && barBtn?.hidden) toggle(true);
       lastRunning = running;
       badge.hidden = !running;
       badge.textContent = running;
+      if (panel.hidden) return;
+      lastItems = items;
       dlList.replaceChildren(...items.map(it => {
         const row = make('div', `pocDlRow ${it.status}`);
         row.dataset.id = it.id;

@@ -888,15 +888,21 @@
   function addTracks(tracks, append = false) {
     tracks = tracks.filter(t => t && t.kind === 'track');
     const start = append ? queue.length : 0, cur = current();
-    queue = append ? queue.concat(tracks) : tracks;
+    if (!append) { queue = []; order = []; }
     // Appending keeps the order so far (it may hold "Next up" insertions).
-    order = append ? order.concat(tracks.map((_, k) => start + k)) : queue.map((_, i) => i);
+    for (const t of tracks) { order.push(queue.length); queue.push(t); }
     if (shuffle) shuffleOrder();
-    pos = cur ? order.findIndex(i => queue[i].id === cur.id) : -1;
+    if (!append || shuffle) pos = cur ? order.findIndex(i => queue[i].id === cur.id) : -1;
     // A new page's tracks keep what was added to Next up, right after the current one.
     if (!append && upNext.length) { const n = queue.length; queue = queue.concat(upNext); order.splice(pos + 1, 0, ...upNext.map((_, k) => n + k)); }
     renderQueue();
     return tracks.map((t, k) => [t, start + k]);
+  }
+  // Revisiting Home or a conversation should not enqueue its previews again.
+  // Explicit playlist playback and Next up still allow repeated tracks.
+  function previewTrack(t) {
+    const i = queue.findIndex(x => x.id === t.id);
+    return i < 0 ? addTracks([t], true)[0] : [t, i];
   }
   // "Add to Next up": right after the current track, without touching playback.
   function addNext(tracks) {
@@ -1013,7 +1019,7 @@
         ${link(trackPath(t), 'sc-link-primary soundTitle__title sc-link-dark sc-text-h4', `<span>${esc(t.title)}</span>`)}</div>
         <div class="soundTitle__additionalContainer sc-ml-1.5x"><div class="soundTitle__uploadTime sc-mb-0.25x"><time class="relativeTime sc-text-secondary sc-text-captions">${t.created_at ? ago(t.created_at) : ''}</time></div></div>
       </div></div></div>
-      <div class="sound__waveform sc-px-2x"><canvas width="976" height="120" data-i="${i}"></canvas></div>
+      <div class="sound__waveform sc-px-2x"><canvas width="0" height="0" data-i="${i}"></canvas></div>
       <div class="sound__footer g-all-transitions-300"><div class="sound__soundActions sc-mt-1.5x sc-pl-2x"><div class="soundActions sc-button-toolbar soundActions__medium"><div class="sc-button-group sc-button-group-medium">
         <button type="button" data-like="${t.id}" class="sc-button-like sc-button-secondary sc-button sc-button-medium sc-button-responsive${liked ? ' sc-button-selected' : ''}" title="${liked ? 'Unlike' : 'Like'}"><div>${icon('soundLike')}</div><span class="sc-button-label">${count(t.likes_count)}</span></button>
         <button type="button" data-repost="${t.id}" class="sc-button-repost sc-button-secondary sc-button sc-button-medium sc-button-responsive${reposted ? ' sc-button-selected' : ''}" title="${reposted ? 'Unpost' : 'Repost'}"><div>${icon('repost')}</div><span class="sc-button-label">${count(t.reposts_count)}</span></button>
@@ -1027,11 +1033,12 @@
     li.innerHTML = tag === 'li' ? `<div class="activity">${body}</div>` : body;
     li.querySelector('.soundTitle__playButton').onclick = () => toggleOrPlay(i);
     li.querySelector('.sound__coverArt').onclick = () => toggleOrPlay(i);
-    li.querySelector('canvas').onclick = e => {
+    const canvas = li.querySelector('canvas');
+    canvas.onclick = e => {
       const f = e.offsetX / e.target.clientWidth;
       if (current() === queue[i]) seekTo(f); else play(i, f);
     };
-    queueMicrotask(() => drawWave(t, i));
+    waveObserver.observe(canvas);
     return li;
   }
 
@@ -1044,7 +1051,7 @@
   async function viewLibrary(tab, token) {
     const tabs = LIB_TABS.map(([k, label]) => `<li class="g-tabs-item networkTabs__${k}">${link('you/' + k, 'g-tabs-link' + (k === tab ? ' active' : ''), label)}</li>`).join('');
     const headings = { likes: 'Hear the tracks you’ve liked:', sets: 'Hear your own playlists and the playlists you’ve liked:', albums: 'Hear the albums you’ve liked:', stations: 'Hear the stations you’ve liked:', following: 'Hear what the people you follow have posted:', history: 'Hear the tracks you’ve played:' };
-    $('content').innerHTML = `<div><div class="l-collection"><div class="l-nav sc-mt-3x sc-mb-2x"><ul class="collectionNav g-tabs g-tabs-large">${tabs}</ul></div>
+    newView().innerHTML = `<div><div class="l-collection"><div class="l-nav sc-mt-3x sc-mb-2x"><ul class="collectionNav g-tabs g-tabs-large">${tabs}</ul></div>
       <div class="l-main sc-pb-5x"><div class="collection" id="lib">${tab === 'library' ? '' : sectionShell(headings[tab], 'grid')}</div></div></div></div>`;
     const grid = () => $('grid');
     if (tab === 'likes') return paged(token, `/users/${me.id}/track_likes`, { limit: 48 }, (page, first) => {
@@ -1094,7 +1101,7 @@
         <div class="playableTile__playButton g-z-index-content"><a role="button" class="sc-button-play playButton sc-button sc-button-xxlarge" title="Play"><div><div class="pocPlayIcon">${icon('tilePlay')}</div></div></a></div>${tileActions(p)}</div>
       <div class="playableTile__description sc-mt-1x"><div class="playableTile__descriptionContainer">${link(path, 'sc-link-primary sc-link-dark sc-type-light sc-text-secondary playableTile__mainHeading playableTile__heading sc-truncate sc-font-light sc-text-h4', esc(title), title)}</div>
         <div class="playableTile__usernameHeadingContainer sc-type-light sc-text-secondary sc-font-light sc-text-h4">${sub}</div></div></div>`;
-    const key = remember(p);
+    const key = keyOf(p);
     d.firstElementChild.dataset.ctx = key;
     // Playing from this tile: the button pauses and resumes instead of reloading.
     d.querySelector('.playableTile__playButton').onclick = async e => {
@@ -1109,13 +1116,11 @@
 
   // SoundCloud's tileGallery: arrows page through the slides; every gallery
   // re-clamps when the window resizes (one listener for all of them).
-  const galleries = new Set();
   function gallery(g, slides) {
     const panel = g.querySelector('.tileGallery__sliderPanel'), slider = g.querySelector('.tileGallery__slider');
     panel.append(...slides);
     let x = 0;
     const sync = () => {
-      if (!g.isConnected) return galleries.delete(sync);
       const max = Math.max(0, panel.scrollWidth - slider.clientWidth);
       x = Math.min(Math.max(0, x), max);
       panel.style.transform = `translate3d(${-x}px,0,0)`;
@@ -1125,14 +1130,14 @@
     const step = d => { const w = slides[0]?.offsetWidth || 1; x += d * Math.max(1, Math.floor(slider.clientWidth / w)) * w; sync(); };
     g.querySelector('.tileGallery__slideForwardButton').onclick = () => step(1);
     g.querySelector('.tileGallery__slideBackwardButton').onclick = () => step(-1);
-    galleries.add(sync);
+    g.syncGallery = sync;
     sync();
   }
-  window.addEventListener('resize', () => galleries.forEach(sync => sync()));
+  window.addEventListener('resize', () => document.querySelectorAll('.tileGallery').forEach(g => g.syncGallery?.()));
 
   // A Home item as the element SoundCloud shows for it (track, user or playlist tile).
   function homeItem(x) {
-    if (x.kind === 'track') { const [[t, i]] = addTracks([x], true); const el = tile(t, i).firstElementChild; el.dataset.i = i; return el; }
+    if (x.kind === 'track') { const [t, i] = previewTrack(x); const el = tile(t, i).firstElementChild; el.dataset.i = i; return el; }
     if (x.kind === 'user') return userTile(x, false).firstElementChild;
     return homeTile(x);
   }
@@ -1144,9 +1149,10 @@
   const selKey = sel => sel.urn || String(sel.id);
 
   async function viewHome(token) {
-    $('content').innerHTML = `<div><div class="l-fluid-fixed"><div class="l-main"><div class="l-content"><div class="modular-home-mixed-selection lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="home"></ul></div></div></div>${SIDEBAR}</div></div>`;
-    const sels = homeSels = (await api('/mixed-selections', { limit: 30 })).collection || [];
+    const sels = (await api('/mixed-selections', { limit: 30 })).collection || [];
     if (token !== viewToken) return;
+    newView().innerHTML = `<div><div class="l-fluid-fixed"><div class="l-main"><div class="l-content"><div class="modular-home-mixed-selection lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="home"></ul></div></div></div>${SIDEBAR}</div></div>`;
+    homeSels = sels;
     for (const sel of sels) {
       const items = selItems(sel);
       if (!items.length) continue;
@@ -1178,10 +1184,9 @@
   async function viewSection(key, token) {
     const sels = homeSels || (await api('/mixed-selections', { limit: 30 })).collection || [];
     if (token !== viewToken) return;
-    homeSels = sels;
     const sel = sels.find(s => selKey(s) === key);
     if (!sel) throw new Error('This section is no longer on Home');
-    $('content').innerHTML = `<div class="sc-pt-3x">${sectionShell(esc(sel.title), 'grid')}</div>`;
+    newView().innerHTML = `<div class="sc-pt-3x">${sectionShell(esc(sel.title), 'grid')}</div>`;
     $('grid').append(...selItems(sel).map(x => {
       const li = document.createElement('li');
       li.className = 'badgeList__item';
@@ -1271,7 +1276,7 @@
       s.querySelector('button').onclick = () => playArtistShortcut(x.user_urn || x.user.urn).catch(err => status('Error: ' + err.message));
       return s;
     }));
-    const rows = (list, ul, cls) => $(ul).append(...addTracks(list.slice(0, 3), true).map(([t, i]) => soundBadge(t, i, cls)));
+    const rows = (list, ul, cls) => $(ul).append(...list.slice(0, 3).filter(t => t.kind === 'track').map(t => soundBadge(...previewTrack(t), cls)));
     rows(likes.collection.map(l => l.track).filter(Boolean), 'sideLikes', 'soundBadgeList__item');
     rows(hist.collection.map(h => h.track).filter(Boolean), 'sideHistory', 'historicalPlays__item');
     markPlaying();
@@ -1280,7 +1285,7 @@
   // ---- Feed
   async function viewFeed(token) {
     const reposts = store.get('feedReposts') ?? true;
-    $('content').innerHTML = `<div><div class="l-fluid-fixed"><div class="l-main"><div class="l-content"><div class="stream">
+    newView().innerHTML = `<div><div class="l-fluid-fixed"><div class="l-main"><div class="l-content"><div class="stream">
       <div class="stream__header g-flex-row-centered-spread sc-mb-2x sc-px-2x"><h2 class="sc-text-h3 sc-text-primary">Hear the latest posts from the people you’re following:</h2>
         <div class="stream__filter"><div class="streamFilter__item"><span class="sc-text-secondary sc-mr-1x">Reposts</span><label class="toggle sc-toggle sc-toggle-small${reposts ? ' sc-toggle-active sc-toggle-on' : ''}" id="repostToggle"><span class="sc-toggle-handle"></span><input class="sc-toggle-input sc-visuallyhidden" type="checkbox"${reposts ? ' checked' : ''}></label></div></div></div>
       <div class="stream__list"><div class="lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="feed"></ul><div class="lazyLoadingList__sentinel"></div></div></div></div></div></div>${SIDEBAR}</div></div>`;
@@ -1296,7 +1301,7 @@
 
   // ---- Search
   async function viewSearch(q, token) {
-    $('content').innerHTML = `<div><div class="l-search l-fixed-fluid"><div class="l-fixed-top"><div class="searchTitle sc-py-2x"><h1 class="searchTitle__text sc-py-1x sc-px-2x sc-text-h2"><span class="searchTitle__textContent">Search results for “${esc(q)}”</span></h1></div></div>
+    newView().innerHTML = `<div><div class="l-search l-fixed-fluid"><div class="l-fixed-top"><div class="searchTitle sc-py-2x"><h1 class="searchTitle__text sc-py-1x sc-px-2x sc-text-h2"><span class="searchTitle__textContent">Search results for “${esc(q)}”</span></h1></div></div>
       <div class="l-fluid-fixed"><div class="searchList lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="results"></ul><div class="lazyLoadingList__sentinel"></div></div></div></div></div>`;
     return paged(token, '/search/tracks', { q, limit: 20 }, (page, first) => {
       $('results').append(...addTracks(page.collection, !first).map(([t, i]) => soundItem(t, i)));
@@ -1416,7 +1421,7 @@
     const following = followingIds.has(u.id), own = u.id === me.id;
     // Note: the Vinyl tab shows on your own profile only; SoundCloud's rule for it isn't in api-v2's user.
     const tabs = [...PROFILE_TABS, ...(own ? [['vinyl-store', 'Vinyl']] : [])].map(([k, label]) => `<li class="g-tabs-item">${link(permalink + (k ? '/' + k : ''), 'g-tabs-link' + (k === tab ? ' active' : ''), label)}</li>`).join('');
-    $('content').innerHTML = `<div><div class="l-user-hero sc-px-2x"><div class="profileHeader"><div class="profileHeader__info"><div class="profileHeaderInfo sc-media">
+    newView().innerHTML = `<div><div class="l-user-hero sc-px-2x"><div class="profileHeader"><div class="profileHeader__info"><div class="profileHeaderInfo sc-media">
         <div class="profileHeaderInfo__avatar sc-media-image sc-mr-4x"><div class="image image__noOutline sc-artwork image__rounded m-loaded" style="height:198px;width:198px"><span style="background-image:url(${esc((u.avatar_url || '').replace('-large.', '-t500x500.'))});width:198px;height:198px;opacity:1" class="sc-artwork image__rounded image__full"></span></div></div>
         <div class="profileHeaderInfo__content sc-media-content"><h2 class="profileHeaderInfo__userName g-type-shrinkwrap-block g-type-shrinkwrap-large-primary sc-text-h1 theme-dark">${esc(u.username)}${u.verified ? `<div style="display:inline-block"><span class="verifiedBadge profileHeaderInfo__verifiedBadge sc-ml-1x theme-light">${icon('verified')}</span></div>` : ''}</h2>
           ${[u.full_name, [u.city, u.country_code].filter(Boolean).join(', ')].filter(Boolean).map(t => `<h3 class="profileHeaderInfo__additional g-type-shrinkwrap-block g-type-shrinkwrap-large-secondary sc-mt-1x">${esc(t)}</h3>`).join('')}</div></div></div>
@@ -1477,7 +1482,7 @@
     const action = (cls, attrs, ic, label) => `<button type="button" ${attrs} class="${cls} sc-button-secondary sc-button sc-button-medium sc-button-icon sc-button-responsive" title="${esc(label)}" aria-label="${esc(label)}"><div>${icon(ic)}</div><span class="sc-button-label sc-visuallyhidden">${esc(label)}</span></button>`;
     const stat = (cls, ic, n, what, path) => `<li title="${(n || 0).toLocaleString()} ${what}" class="sc-ministats-item">${link(path, `sc-ministats sc-ministats-medium ${cls} sc-link-secondary`, `<div style="display:inline-block;width:16px;height:16px;margin-right:2px;vertical-align:top">${icon(ic)}</div><span aria-hidden="true">${(n || 0).toLocaleString()}</span>`)}</li>`;
     const tag = (x, size) => link('tags/' + encodeURIComponent(x.toLowerCase()), `sc-tag sc-tag-${size}`, `<span class="sc-truncate sc-tagContent">${esc(x)}</span>`);
-    $('content').innerHTML = `<div class="l-listen-hero"><div class="fullListenHero fullHero l-inner-fullwidth sc-mx-2x m-showTracksSummary"><div style="height:100%"><div class="backgroundGradient"><div class="backgroundGradient__buffer" id="setGradient" style="background:linear-gradient(135deg,#4a4a4a 0%,#1e1e1e 100%)"></div><div class="backgroundGradient__imageOverlay"></div></div></div>
+    newView().innerHTML = `<div class="l-listen-hero"><div class="fullListenHero fullHero l-inner-fullwidth sc-mx-2x m-showTracksSummary"><div style="height:100%"><div class="backgroundGradient"><div class="backgroundGradient__buffer" id="setGradient" style="background:linear-gradient(135deg,#4a4a4a 0%,#1e1e1e 100%)"></div><div class="backgroundGradient__imageOverlay"></div></div></div>
       <div class="fullHero__foreground fullListenHero__foreground sc-p-4x">
         <div class="fullHero__artwork"><div class="listenArtworkWrapper"><div class="listenArtworkWrapper__artwork"><div class="image image__lightOutline sc-artwork-40x sc-artwork m-loaded">${artSpan(cover, 'sc-artwork-40x')}</div></div></div></div>
         <div class="fullHero__title"><div class="soundTitle sc-clearfix sc-hyphenate listenContext" title="${esc(p.title)}"><div class="soundTitle__titleContainer">
@@ -1485,7 +1490,7 @@
           <div class="soundTitle__usernameTitleContainer sc-mb-0.5x"><div class="soundTitle__titleHeroContainer"><h1 class="sc-text-h1 soundTitle__title sc-font g-type-shrinkwrap-inline theme-dark"><span>${esc(p.title)}</span></h1></div>
             <div class="soundTitle__usernameHeroContainer"><h2 class="soundTitle__username sc-text-h3 g-opacity-transition-500 g-type-shrinkwrap-inline theme-dark">${link(u.permalink || '', 'sc-link-secondary', esc(u.username || p.short_description || '') + (u.verified ? ` <div style="display:inline-block"><span class="verifiedBadge soundTitle__usernameHeroContainer__verifiedBadge sc-ml-1x theme-light">${icon('verified')}</span></div>` : ''))}</h2></div></div></div></div></div>
         <div class="fullHero__info">${p.last_modified ? `<div class="fullHero__uploadTime sc-type-medium sc-text-body sc-mb-1x theme-dark sc-text-primary">Updated <time class="relativeTime">${ago(p.last_modified)}</time></div>` : ''}${p.genre ? tag(p.genre, 'large') : ''}</div>
-        <div class="fullHero__playerArea"><div class="fullHero__waveform"><div class="waveformWrapper"><div class="waveformWrapper__waveform"><canvas data-hero data-ids="${tracks.map(t => t.id).join(',')}" style="width:100%;height:100%;display:block"></canvas><span class="pocWaveTime pocWaveTime--at" id="setWaveAt"></span><span class="pocWaveTime pocWaveTime--dur" id="setWaveDur"></span></div></div></div></div>
+        <div class="fullHero__playerArea"><div class="fullHero__waveform"><div class="waveformWrapper"><div class="waveformWrapper__waveform"><canvas data-hero style="width:100%;height:100%;display:block"></canvas><span class="pocWaveTime pocWaveTime--at" id="setWaveAt"></span><span class="pocWaveTime pocWaveTime--dur" id="setWaveDur"></span></div></div></div></div>
         <div class="fullHero__tracksSummary"><div class="playlistTrackCount sc-font"><div class="genericTrackCount sc-font theme-dark sc-pt-2x sc-text-primary m-active" title="${p.track_count ?? tracks.length} tracks"><div class="genericTrackCount__title sc-text-h1">${p.track_count ?? tracks.length}</div><div class="genericTrackCount__subtitle sc-text-h5">Tracks</div><div class="sc-pt-0.5x"></div><div class="genericTrackCount__duration sc-type-small sc-type-light sc-text-secondary sc-text-h5">${hms(total)}</div></div></div></div>
       </div></div></div>
     <div class="l-listen-wrapper"><div class="l-about-main"><div class="l-about-rows">
@@ -1539,11 +1544,12 @@
     heroGradient(cover, $('setGradient'));
     { const c = document.querySelector('canvas[data-hero]'), cur = current(), at = pairs.find(([t]) => t.id === cur?.id);
       const hero = c.closest('.fullHero');
+      c.trackIds = new Set(tracks.map(t => t.id));
       hero.pocSet = { cover };
       paintSetHero();
       if (at) { hero.classList.remove('m-showTracksSummary'); drawWave(at[0], at[1], audio.duration ? audio.currentTime / audio.duration : 0, c); }
       // it only shows while one of the playlist's tracks plays: a click seeks that track
-      c.onclick = e => { if (pairs.some(([t]) => t.id === current()?.id)) seekTo(e.offsetX / c.clientWidth); }; }
+      c.onclick = e => { if (c.trackIds.has(current()?.id)) seekTo(e.offsetX / c.clientWidth); }; }
     // the uploader, and the sidebar: their albums, who liked and reposted it
     if (!sys && u.id) {
       api('/users/' + u.id).then(full => {
@@ -1619,7 +1625,7 @@
 
     const vBadge = (v, sz = 14) => v ? `<span class="verifiedBadge" style="width:${sz}px;height:${sz}px;flex:none;vertical-align:-2px">${icon('verified')}</span>` : '';
 
-    $('content').innerHTML = `<div class="pocTrack">
+    newView().innerHTML = `<div class="pocTrack">
       <section class="pocTrackHero" data-track-hero-id="${t.id}">
         <div class="pocTrackHero__bg" id="trackHeroBg"></div>
         <div class="pocTrackHero__left">
@@ -1998,7 +2004,7 @@
   const ACT_FILTERS = [['all', 'All notifications'], ['likes', 'Likes'], ['reposts', 'Reposts'], ['follows', 'Follows'], ['comments', 'Comments']];
   async function viewNotifications(filter, token) {
     const label = (ACT_FILTERS.find(([k]) => k === filter) || ACT_FILTERS[0])[1];
-    $('content').innerHTML = `<div class="l-fluid-fixed"><div class="l-main sc-border-light-right"><div><div class="sc-px-2x sc-pt-3x"><div class="activitiesFull__header sc-mb-1x"><h1 class="sc-text-h1">Notifications</h1>
+    newView().innerHTML = `<div class="l-fluid-fixed"><div class="l-main sc-border-light-right"><div><div class="sc-px-2x sc-pt-3x"><div class="activitiesFull__header sc-mb-1x"><h1 class="sc-text-h1">Notifications</h1>
       <div class="select__wrapper"><button type="button" id="actFilter" class="sc-button sc-button-secondary sc-button-medium select__dropdownButton sc-button-dropdown sc-text-h4 sc-mr-2x activitiesFilterSelect__button" aria-haspopup="true" role="button">${label}${ICONS.selectChevron || ''}</button></div></div>
       <ul class="activitiesListFull sc-pt-3x sc-list-nostyle" id="acts"></ul><div class="lazyLoadingList__sentinel"></div></div></div></div></div>`;
     $('actFilter').onclick = e => headerMenu(e.currentTarget, 'actFilter', 200, `<div class="headerMenu m-light"><ul class="headerMenu__list sc-list-nostyle">${ACT_FILTERS.map(([k, l]) => `<li>${link(k === 'all' ? 'notifications' : 'notifications?filter=' + k, 'headerMenu__link', l)}</li>`).join('')}</ul></div>`);
@@ -2072,28 +2078,33 @@
     return out + esc(text.slice(last)).replace(/\n/g, '<br>');
   };
   const paras = t => String(t ?? '').replace(/^\s*\n+|\n+\s*$/g, '').split(/\n{2,}/).filter(Boolean).map(p => `<p>${linkify(p)}</p>`).join('');
-  const shortWait = new Map(), shortCache = new Map(), shortVal = new Map(), resolveCache = new Map(), resolveVal = new Map();
+  // Share pending requests and retain only recent waveforms or message previews.
+  function previewCache(load) {
+    const pending = new Map(), values = new Map();
+    async function get(url) {
+      if (values.has(url)) return values.get(url);
+      if (!pending.has(url)) pending.set(url, load(url).catch(() => null).then(value => {
+        pending.delete(url);
+        if (values.size >= 64) values.delete(values.keys().next().value);
+        values.set(url, value);
+        return value;
+      }));
+      return pending.get(url);
+    }
+    return { get, values };
+  }
+  const shortWait = new Map();
   window.__scExpanded = ({ url, expanded }) => {
     const fn = shortWait.get(url);
     if (fn) { shortWait.delete(url); fn(expanded || null); }
   };
-  const expandShort = url => {
-    if (shortCache.has(url)) return shortCache.get(url);
-    const p = new Promise(res => {
-      if (!window.ipc) return res(null);
-      const t = setTimeout(() => { shortWait.delete(url); res(null); }, 12000);
-      shortWait.set(url, v => { clearTimeout(t); res(v); });
-      window.ipc.postMessage('sc:expand:' + url);
-    }).then(v => { shortVal.set(url, v); return v; });
-    shortCache.set(url, p);
-    return p;
-  };
-  const resolveAudible = url => {
-    if (resolveCache.has(url)) return resolveCache.get(url);
-    const p = api('/resolve', { url }).catch(() => null).then(v => { resolveVal.set(url, v); return v; });
-    resolveCache.set(url, p);
-    return p;
-  };
+  const { get: expandShort, values: shortVal } = previewCache(url => new Promise(res => {
+    if (!window.ipc) return res(null);
+    const t = setTimeout(() => { shortWait.delete(url); res(null); }, 12000);
+    shortWait.set(url, v => { clearTimeout(t); res(v); });
+    window.ipc.postMessage('sc:expand:' + url);
+  }));
+  const { get: resolveAudible, values: resolveVal } = previewCache(url => api('/resolve', { url }));
   function playlistSound(p) {
     const sys = p.kind === 'system-playlist', path = trackPath(p), key = remember(p);
     const tracks = (p.tracks || []).filter(t => t && t.title);
@@ -2131,7 +2142,7 @@
   function hydrateMessages(root, token) {
     const mountObj = (a, obj, paint = true) => {
       let card = null;
-      if (obj?.kind === 'track') { const [[t, i]] = addTracks([obj], true); card = soundItem(t, i, null, 'div'); }
+      if (obj?.kind === 'track') { const [t, i] = previewTrack(obj); card = soundItem(t, i, null, 'div'); }
       else if (obj?.kind === 'playlist' || obj?.kind === 'system-playlist') card = playlistSound(obj);
       if (!card) return;
       const p = a.closest('p');
@@ -2207,7 +2218,7 @@
       if (token === viewToken) window.scrollTo(0, 0);
       return;
     }
-    $('content').innerHTML = `<div class="l-messages-left sc-border-box"><div class="inbox g-box-full lazyLoadingList sc-border-light-right"><div class="send-message-button-container sc-py-1x sc-px-2x"><h1>Messages</h1></div>
+    newView().innerHTML = `<div class="l-messages-left sc-border-box"><div class="inbox g-box-full lazyLoadingList sc-border-light-right"><div class="send-message-button-container sc-py-1x sc-px-2x"><h1>Messages</h1></div>
       <div class="inbox__listWrapper"><div class="inbox__list g-box-full g-scrollable g-scrollable-v"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="inbox"></ul><div class="lazyLoadingList__sentinel"></div></div></div></div></div>
       <div class="l-messages-main"><div class="conversation sc-pl-2x" id="conv"></div></div>`;
     const ul = $('inbox');
@@ -2241,6 +2252,7 @@
     if (token !== viewToken || !$('conv')) return;
     const canReply = other !== 'system';
     $('conv').dataset.other = other;
+    clearViewData();
     $('conv').innerHTML = `<div class="conversation__stickyHeader"><div class="conversation__actions sc-border-box g-z-index-content"><div class="conversationActions sc-py-1x sc-px-2x g-flex-row"><div class="conversationActions__user g-flex-row-centered sc-truncate"><div class="conversationParticipant sc-truncate sc-type-h3 sc-text-h3 sc-pb-1x sc-py-0.75x">${u.permalink ? link(u.permalink, 'sc-link-dark sc-link-primary', esc(u.username)) : esc(u.username || 'SoundCloud')}</div></div></div></div></div>
       <div class="conversation__messages"><div class="conversationMessages sc-mt-1x lazyLoadingList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix">${msgs.collection.slice().reverse().map(messageItem).join('')}</ul></div></div>
       ${canReply ? `<div class="composeMessage sc-px-2x sc-pb-2x"><div class="textfield composeTextfield"><div class="textfield__inputWrapper"><textarea id="msgText" class="textfield__input sc-input sc-input-medium" rows="3" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="Write your message and add tracks or playlists"></textarea></div></div>
@@ -2266,7 +2278,6 @@
   // followed, and a page we have a view for comes back to ours.
   const EMBED = /^(upload|artists|settings|you\/subscriptions|you\/insights|people|pages|tags|signin|logout)(\/|$)/;
   const EMBED_TITLES = { upload: 'Upload', artists: 'Artist', settings: 'Settings', 'you/subscriptions': 'Subscription', 'you/insights': 'Insights', people: 'Who to follow', tags: 'Tags', signin: 'Sign in', logout: 'Sign out' };
-  const frameMedia = new Set(); // media their page has played, paused when ours plays
   // Per page loaded in the frame: hide their header and player, and pause our
   // player when theirs starts (only one plays at a time).
   function prepFrame(w) {
@@ -2280,6 +2291,8 @@
     st.textContent = 'iframe[src*="secure.soundcloud.com"] { color-scheme: normal !important; background: transparent !important; } iframe.webiIframe { color-scheme: normal !important; } header.header, .playControls, .l-footer, .l-product-banners { display: none !important; } #app .l-container.l-content, #content { padding-top: 0 !important; } .l-top { top: 0 !important; } .webiIframeV2Layout.playerVisible:not(.fullScreen) { height: 100% !important; }'; // .l-top: pinned under their (hidden) 46px header; webi: room left for their hidden player
     w.document.documentElement.appendChild(st);
     w.document.documentElement.style.colorScheme = themeName();
+    // Keep media in its own frame so navigation releases the entire document.
+    const frameMedia = w.__pocMedia = new Set();
     const P = w.HTMLMediaElement.prototype, play = P.play;
     P.play = function () { frameMedia.add(this); audio.pause(); return play.apply(this, arguments); };
     // /n/ pages (Artist Studio, upload) ask their hidden player to play: ours plays instead.
@@ -2322,7 +2335,13 @@
     const tracks = await fullTracks(urns.map(u => ({ id: urnId(u) })));
     await playList(tracks, null, Math.max(0, tracks.findIndex(t => t.id === urnId(start))));
   }
-  audio.addEventListener('play', () => frameMedia.forEach(m => { try { m.pause(); } catch {} }));
+  audio.addEventListener('play', () => {
+    try {
+      const media = document.querySelector('.pocEmbed')?.contentWindow.__pocMedia;
+      media?.forEach(m => m.pause());
+      media?.clear();
+    } catch {} // frame left soundcloud.com
+  });
   // A frame shows once its page has drawn its own background (not white),
   // without waiting for slow frames of its own (sign-in's), or once loaded.
   document.addEventListener('load', e => { if (e.target.classList?.contains('pocEmbed')) setTimeout(() => e.target.classList.add('pocReady'), 50); }, true);
@@ -2342,7 +2361,7 @@
     } catch {}
     // their server picks the /n/ frame's first theme from this cookie: ours, so it doesn't load white
     document.cookie = `sc_theme=${themeName()}; max-age=34560000; path=/; domain=soundcloud.com; secure; samesite=lax`;
-    $('content').innerHTML = `<iframe class="pocEmbed" title="SoundCloud" src="/${esc(path)}"></iframe>`;
+    newView().innerHTML = `<iframe class="pocEmbed" title="SoundCloud" src="/${esc(path)}"></iframe>`;
     $('content').style.setProperty('--poc-player', $('playControls').offsetHeight + 'px');
     const f = $('content').firstElementChild, born = Date.now();
     let seen = path.split('?')[0];
@@ -2363,7 +2382,7 @@
       catch { // left soundcloud.com: show it in the browser instead
         clearInterval(timer);
         window.ipc?.postMessage('open:https://soundcloud.com/' + path);
-        $('content').innerHTML = '<p class="sc-text-secondary sc-p-4x">SoundCloud doesn’t allow this page inside the app, so it opened in your browser.</p>';
+        newView().innerHTML = '<p class="sc-text-secondary sc-p-4x">SoundCloud doesn’t allow this page inside the app, so it opened in your browser.</p>';
         return;
       }
       prepFrame(w);
@@ -2381,11 +2400,23 @@
   const themeName = () => document.body.classList.contains('theme-light') ? 'light' : 'dark';
   // Page title for the title bar pill, and which header tab is selected.
   const PROFILE_TAB_KEYS = new Set([...PROFILE_TABS.map(([k]) => k).filter(Boolean), ...PROFILE_EMBED_TABS]);
+  // Keep the previous page usable while fetching its replacement. Release
+  // its menu targets and canvas observers in the same turn as the DOM swap.
+  function clearViewData() {
+    closeMenu();
+    things.clear();
+    waveObserver.disconnect();
+  }
+  function newView() {
+    clearViewData();
+    homeSels = null;
+    window.scrollTo(0, 0);
+    return $('content');
+  }
   async function render(path, force = false) {
     const token = ++viewToken;
     const [p, qs] = path.split('?');
     const parts = p.split('/').filter(Boolean);
-    if (parts[0] !== 'messages' || force || !$('conv')) window.scrollTo(0, 0);
     if (p === 'search') { const q = new URLSearchParams(qs).get('q') || ''; await viewSearch(q, token); return { title: 'Search', nav: '' }; }
     if (EMBED.test(p)) return viewEmbed(path, token);
     if (p === 'notifications') { await viewNotifications(new URLSearchParams(qs).get('filter') || 'all', token); return { title: 'Notifications', nav: '' }; }
@@ -2547,7 +2578,11 @@
 
   // --- Modals (Share, Add to Playlist) in SoundCloud's modal shell.
   let modalEl = null;
-  function closeModal() { modalEl?.remove(); modalEl = null; }
+  function closeModal() {
+    if (modalEl?.previewUrl) URL.revokeObjectURL(modalEl.previewUrl);
+    modalEl?.remove();
+    modalEl = null;
+  }
   function openModal(tabs, body, width = 550) {
     closeModal();
     modalEl = document.createElement('div');
@@ -2643,7 +2678,13 @@
     file.style.display = 'none'; // not `hidden`: .pocEdit's input rule (display: block) overrides that
     cover.after(file);
     cover.onclick = () => file.click();
-    file.onchange = () => { if (file.files[0]) cover.style.backgroundImage = `url(${URL.createObjectURL(file.files[0])})`; };
+    const modal = cover.closest('.modal');
+    file.onchange = () => {
+      if (!file.files[0] || !modal.isConnected) return;
+      if (modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
+      modal.previewUrl = URL.createObjectURL(file.files[0]);
+      cover.style.backgroundImage = `url(${modal.previewUrl})`;
+    };
     return () => file.files[0] && new Promise((ok, no) => {
       const r = new FileReader();
       r.onload = () => ok({ image_data: r.result.split(',')[1] });
@@ -2844,13 +2885,41 @@
   }
 
   // Waveforms: SoundCloud serves the samples as JSON next to the PNG.
-  const waves = new Map();
-  async function drawWave(t, i, progress = 0, c = document.querySelector(`canvas[data-i="${i}"]`)) {
-    if (!c || !t?.waveform_url) return;
-    let w = waves.get(t.id);
-    if (!w) {
-      try { w = await (await fetch(t.waveform_url.replace(/\.png$/, '.json'))).json(); waves.set(t.id, w); } catch { return; }
+  const waves = previewCache(async url => (await fetch(url.replace(/\.png$/, '.json'))).json());
+  // A HiDPI canvas can cost over 1 MB. Keep pixels only near the viewport.
+  const waveObserver = new IntersectionObserver(entries => {
+    for (const { target: c, isIntersecting } of entries) {
+      if (!c.isConnected) { waveObserver.unobserve(c); continue; }
+      c.offscreen = !isIntersecting;
+      if (c.offscreen) {
+        c.width = 0;
+        c.playedTo = null;
+        c.wave = null;
+        continue;
+      }
+      const i = Number(c.dataset.i);
+      drawWave(queue[i], i, i === order[pos] && audio.duration ? audio.currentTime / audio.duration : 0, c);
     }
+  }, { rootMargin: '600px' });
+  function drawWave(t, i, progress = 0, c = document.querySelector(`canvas[data-i="${i}"]`)) {
+    if (!c || c.offscreen || !t?.waveform_url) return;
+    // Playback ticks during a fetch update the requested position, not the request.
+    if (c.wave?.id !== t.id) {
+      const wave = c.wave = { id: t.id, progress };
+      waves.get(t.waveform_url).then(data => {
+        if (!c.isConnected || c.wave !== wave) return;
+        if (!data?.samples) {
+          waves.values.delete(t.waveform_url); // retry on the next visit, not every tick
+          return;
+        }
+        wave.data = data;
+        drawWave(t, i, wave.progress, c);
+      });
+      return;
+    }
+    c.wave.progress = progress;
+    const w = c.wave.data;
+    if (!w) return;
     // SoundCloud's 2 px bars with 1 px gaps, drawn at the canvas's real size and pixel ratio
     const dpr = devicePixelRatio || 1, cw = Math.round((c.clientWidth || c.width / 2) * dpr), ch = Math.round((c.clientHeight || 60) * dpr);
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
@@ -2927,7 +2996,7 @@
   function paintSetHero() {
     const c = document.querySelector('canvas[data-hero]'), hero = c?.closest('.fullHero');
     if (!hero?.pocSet) return;
-    const t = current(), mine = !!t && c.dataset.ids.split(',').includes(String(t.id)), on = mine && !audio.paused;
+    const t = current(), mine = !!t && c.trackIds.has(t.id), on = mine && !audio.paused;
     const btn = $('setPlay').querySelector('.sc-button-play'), holder = $('setPlay').querySelector('.pocPlayIcon');
     btn.classList.toggle('sc-button-pause', on);
     btn.title = on ? 'Pause' : 'Play';
@@ -3165,8 +3234,8 @@
     }));
   }
   const toggleQueue = force => {
-    $('playControls').classList.toggle('m-queueVisible', force);
-    renderQueue();
+    if ($('playControls').classList.toggle('m-queueVisible', force)) renderQueue();
+    else $('queueList').replaceChildren();
   };
 
   // --- Timeline: track drags ourselves and seek once on release, so playback
@@ -3251,10 +3320,11 @@
     if ($('passed').textContent !== passed) $('passed').textContent = passed;
     if ($('dur').textContent !== dur) $('dur').textContent = dur;
     const i = order[pos];
-    if (document.querySelector('.sound__waveform canvas[data-i]')) drawWave(queue[i], i, frac);
+    const row = document.querySelector(`.sound__waveform canvas[data-i="${i}"]`);
+    if (row) drawWave(queue[i], i, frac, row);
     // a playlist page's hero shows the playing track's waveform, when it is one of the playlist's
     const hero = document.querySelector('canvas[data-hero]');
-    const mine = hero && queue[i] && hero.dataset.ids.split(',').includes(String(queue[i].id));
+    const mine = hero && queue[i] && hero.trackIds?.has(queue[i].id);
     // as SoundCloud: the track count until one of its tracks plays, then that track's waveform
     hero?.closest('.fullHero')?.classList.toggle('m-showTracksSummary', !mine);
     if (mine) {
@@ -3358,15 +3428,22 @@
     $('searchForm').q.value = search || '';
     $('refreshBtn').classList.add('refreshing');
     closeMenu(); closeModal(); closeUserCard();
+    const pending = render(path, force);
+    const token = viewToken;
     try {
-      const { title = '', nav = '' } = (await render(path, force)) || {};
-      if (path !== pathNow()) return;
+      const { title = '', nav = '' } = (await pending) || {};
+      if (token !== viewToken) return;
       $('tabTitle').textContent = title;
       document.title = (title ? title + ' | ' : '') + 'SoundCloud';
       document.querySelectorAll('.header__navMenuItem').forEach(a => a.classList.toggle('selected', a.dataset.menuName === nav));
       paintSocial();
-    } catch (err) { status('Error: ' + err.message); $('content').innerHTML = `<p class="sc-text-secondary sc-p-4x">Couldn’t load this page: ${esc(err.message)}</p>`; }
-    finally { $('refreshBtn').classList.remove('refreshing'); }
+    } catch (err) {
+      if (token !== viewToken) return;
+      status('Error: ' + err.message);
+      newView().innerHTML = `<p class="sc-text-secondary sc-p-4x">Couldn’t load this page: ${esc(err.message)}</p>`;
+    } finally {
+      if (token === viewToken) $('refreshBtn').classList.remove('refreshing');
+    }
   }
   const paintNav = () => {
     $('backBtn').classList.toggle('disabled', navIndex <= 0);

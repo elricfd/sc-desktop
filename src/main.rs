@@ -1286,6 +1286,7 @@ fn custom_html(settings: &serde_json::Value, initial_url: &str) -> String {
     let css = cached["css"].as_str().unwrap_or("").replace("</style", "<\\/style");
     let version = serde_json::to_string(cached["version"].as_str().unwrap_or("")).unwrap();
     let icons = cached["icons"].to_string().replace("</script", "<\\/script");
+    drop(cached);
     let lastfm = lastfm::status().to_string().replace("</script", "<\\/script");
     // clean.js for the page to run in embedded SoundCloud pages (see prepFrame)
     let clean = serde_json::to_string(include_str!("clean.js")).unwrap().replace("</script", "<\\/script");
@@ -1295,18 +1296,19 @@ fn custom_html(settings: &serde_json::Value, initial_url: &str) -> String {
     let init_path = initial_url.strip_prefix("https://soundcloud.com/").unwrap_or("").trim_start_matches('/');
     let init_path = serde_json::to_string(init_path).unwrap().replace("</script", "<\\/script");
     let app_version = env!("CARGO_PKG_VERSION");
-    include_str!("custom.html")
-        .replacen("/*SC_STYLES*/", &css, 1)
-        .replacen("/*SHELL_CSS*/", include_str!("shell.css"), 1)
-        .replacen(
-            "<script>/*HLS_JS*/</script>",
-            &format!(
-                "<script>window.__scStylesVersion = {version}; window.__scIcons = {icons}; window.__settings = {settings}; window.__lastfm = {lastfm}; window.__cleanJs = {clean}; window.__accounts = {accounts}; window.__appVersion = '{app_version}'; window.__oledCss = {oled}; window.__initialPath = {init_path};</script><script>{}</script><script>{}</script>",
-                include_str!("shell.js"),
-                include_str!("../vendor/hls.min.js")
-            ),
-            1,
-        )
+    // Split the static template first so the cached CSS and HLS bundle are
+    // copied into the final document only once.
+    let (head, rest) = include_str!("custom.html").split_once("/*SC_STYLES*/").unwrap();
+    let (styles, rest) = rest.split_once("/*SHELL_CSS*/").unwrap();
+    let (body, tail) = rest.split_once("/*HLS_JS*/").unwrap();
+    let shell_css = include_str!("shell.css");
+    let shell = include_str!("shell.js");
+    let hls = include_str!("../vendor/hls.min.js");
+    let init = format!(
+        "window.__scStylesVersion = {version}; window.__scIcons = {icons}; window.__settings = {settings}; window.__lastfm = {lastfm}; window.__cleanJs = {clean}; window.__accounts = {accounts}; window.__appVersion = '{app_version}'; window.__oledCss = {oled}; window.__initialPath = {init_path};"
+    );
+    let next = "</script><script>";
+    [head, &css, styles, shell_css, body, &init, next, shell, next, hls, tail].concat()
 }
 
 // Our page, served as https://soundcloud.com/ so SoundCloud's API, license
