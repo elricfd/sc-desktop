@@ -1,5 +1,5 @@
-// Our window bar and settings panel over soundcloud.com itself (the default
-// "hybrid" mode), as the Electron app does it: SoundCloud's page stays as it
+// Our window bar and settings panel over soundcloud.com (UI=web).
+// As in the Electron app, SoundCloud's page stays as it
 // is, pushed down under our 32px bar, with a few tweaks. The bar is
 // custom.html's (from the Electron app's src/header); the settings come from
 // Rust (window.__settings / __lastfm, refreshed by "chrome:ready").
@@ -86,17 +86,6 @@
     .pocTitlebar .title-bar { align-self: stretch; flex: 1 1 16px; min-width: 16px; }
     /* tab sits by the nav buttons, the right side takes the slack */
     .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
-    .pocTitlebar .tab-group { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 2px; height: 22px; padding: 2px; border-radius: 8px; background: var(--poc-hover); }
-    .pocTitlebar .tab { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; width: 150px; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 6px; overflow: hidden; opacity: .7; cursor: default; transition: background-color .15s, opacity .15s; }
-    .pocTitlebar .tab:hover { opacity: 1; background: var(--poc-hover); }
-    .pocTitlebar .tab.active { flex: 0 1 auto; width: 320px; max-width: 100%; min-width: 150px; opacity: 1; background: var(--poc-hover); cursor: text; }
-    .pocTitlebar .tab-close { display: none; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: default; }
-    .pocTitlebar .tab-close:hover { background: var(--poc-hover); }
-    .pocTitlebar .tab:hover .tab-close, .pocTitlebar .tab.active .tab-close { display: flex; }
-    .pocTitlebar .tab-group.single .tab-close { display: none; } /* the last tab is the window */
-    .pocTitlebar .tab-group.single { padding: 0; background: none; } /* one tab: a plain field like search */
-    .pocTitlebar .tab.editing .tab-close { display: none; }
-    .pocTitlebar .pocNewTab { flex: none; margin: 0 0 0 4px; width: 24px; }
     .pocTitlebar .tab-icon { flex: none; width: 16px; height: 16px; border-radius: 3px; }
     .pocTitlebar .tab-icon:not([src]) { visibility: hidden; }
     .pocTitlebar .tab-title, .pocTitlebar .tab-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
@@ -130,7 +119,6 @@
     html.platform-win .pocTitlebar .nav-button { flex: none; }
     html.platform-win .pocTitlebar .pocSearch { width: auto; }
     html.platform-win .pocTitlebar .pocSearch input { width: 100%; min-width: 0; }
-    html.platform-win .pocTitlebar .tab-group { overflow: hidden; }
     html.platform-win .pocTitlebar .tab.active { min-width: 90px; }
     html.platform-win .pocTitlebar .header-side:last-child { padding-right: 0; }
     html.platform-win .pocTitlebar .window-controls { display: flex; align-self: stretch; margin-left: 4px; }
@@ -290,11 +278,11 @@
       const title = pageTitle();
       let path = location.pathname.slice(1) + location.search;
       try { path = decodeURIComponent(path); } catch {}
-      if ($('.tab-title').textContent !== title) $('.tab-title').textContent = title;
-      if ($('.tab-path').textContent !== path) $('.tab-path').textContent = path;
+      if (tab.querySelector('.tab-title').textContent !== title) tab.querySelector('.tab-title').textContent = title;
+      if (tab.querySelector('.tab-path').textContent !== path) tab.querySelector('.tab-path').textContent = path;
       tab.title = title;
       const fav = document.querySelector('link[rel~="icon"]')?.href;
-      if (fav && $('.tab-icon').getAttribute('src') !== fav) $('.tab-icon').src = fav;
+      if (fav && tab.querySelector('.tab-icon').getAttribute('src') !== fav) tab.querySelector('.tab-icon').src = fav;
       const info = JSON.stringify({ title, path, icon: fav || '' });
       if (info !== lastInfo) { lastInfo = info; post('tab:info:' + info); }
     };
@@ -312,45 +300,7 @@
       newtab: () => window.__hostFrame || post('tab:new'),
     };
 
-    // --- Tabs: main.rs keeps one page per tab and shows one. This page's tab
-    // is the shown one; the others come from __tabs, as their bars reported them.
-    const myId = window.__tabId ?? 0, group = $('.tab-group');
-    window.__tabs = ({ tabs }) => {
-      group.classList.toggle('single', tabs.length < 2);
-      group.replaceChildren(...tabs.map(t => {
-        if (t.id === myId) return tab;
-        const el = Object.assign(document.createElement('div'), { className: 'tab', title: t.info.title || '' });
-        el.dataset.id = t.id;
-        el.innerHTML = `<img class="tab-icon" alt=""><span class="tab-title"></span><button type="button" class="tab-close" title="Close Tab" aria-label="Close Tab">${icon('M11 5L5 11m6 0L5 5')}</button>`;
-        if (t.info.icon) el.querySelector('.tab-icon').src = t.info.icon;
-        el.querySelector('.tab-title').textContent = t.info.title || 'SoundCloud';
-        return el;
-      }));
-    };
-    const tabId = t => t.dataset.id ?? myId;
-    // (capture: a close on this page's tab must not start editing its address)
-    group.addEventListener('click', e => {
-      const t = e.target.closest('.tab');
-      if (!t) return;
-      if (e.target.closest('.tab-close')) { e.stopPropagation(); post('tab:close:' + tabId(t)); }
-      else if (t !== tab) post('tab:switch:' + t.dataset.id);
-    }, true);
-    // middle-click closes a tab
-    group.addEventListener('auxclick', e => {
-      const t = e.target.closest('.tab');
-      if (e.button === 1 && t && !group.classList.contains('single')) { e.preventDefault(); post('tab:close:' + tabId(t)); }
-    });
-    // Middle- or Ctrl/Cmd-click on a SoundCloud link opens it in a background
-    // tab; other sites go to the browser (main.rs's new-window handler).
-    const openInTab = e => {
-      const a = e.target.closest?.('a[href]');
-      if (!a || !(e.type === 'auxclick' ? e.button === 1 : e.button === 0 && (isMac ? e.metaKey : e.ctrlKey))) return;
-      const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin) return;
-      e.preventDefault();
-      e.stopPropagation();
-      post('tab:open:' + url.href);
-    };
+    window.__scShell.initTabs(tab);
     bar.addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) commands[b.dataset.cmd](); });
     // Mouse back/forward buttons.
     addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); e.button === 3 ? history.back() : history.forward(); } });
@@ -560,13 +510,11 @@
     // --- Shortcuts, also while the track page's frame has the focus.
     const onKey = e => {
       if (e.key === 'Escape' && panel.classList.contains('visible')) return toggleSettings(false);
-      if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); return post('tab:cycle:' + (e.shiftKey ? -1 : 1)); }
       if (!(isMac ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey) return;
-      if (/^[1-9]$/.test(e.key)) { e.preventDefault(); return post('tab:index:' + e.key); }
-      const cmd = { '[': commands.back, ']': commands.forward, r: commands.reload, ',': () => toggleSettings(), f: () => search.q.focus(), l: editUrl, t: commands.newtab, w: () => post('tab:close') }[e.key];
+      const cmd = { '[': commands.back, ']': commands.forward, r: commands.reload, ',': () => toggleSettings(), f: () => search.q.focus(), l: editUrl }[e.key];
       if (cmd) { e.preventDefault(); cmd(); }
     };
-    const hook = w => { try { if (!w.__pocKeys) { w.__pocKeys = true; w.addEventListener('keydown', onKey, true); w.addEventListener('click', openInTab, true); w.addEventListener('auxclick', openInTab, true); } } catch {} };
+    const hook = w => { try { if (!w.__pocKeys) { w.__pocKeys = true; w.addEventListener('keydown', onKey, true); window.__scShell.hookTabActions(w); } } catch {} };
     hook(window);
     // (a frame's load event stops at the document, never reaching window)
     document.addEventListener('load', e => { if (e.target.tagName === 'IFRAME') hook(e.target.contentWindow); }, true);

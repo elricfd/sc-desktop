@@ -19,7 +19,7 @@ tray (GNOME needs an AppIndicator extension), closing the window quits instead o
 is fine for trying on your own machine but not something to ship. A Go+ account plays a Go+ track in full; an account
 without one sees a 30-second preview, so the custom UI asks yt-dlp for the same track on YouTube instead
 (`src/stream.rs`) and plays that address through the same player — no decryptor needed, a few seconds to start, and
-the preview is still there to fall back on when YouTube has no match. With soundcloud.com in the window (the default), Go+
+the preview is still there to fall back on when YouTube has no match. With soundcloud.com in the window (`UI=web`), Go+
 doesn't play on Linux. `ENGINE=browser` shows SoundCloud in an installed Chromium-family browser's own app window
 instead (`SC_BROWSER` picks one), on a separate profile, playing Go+ through its Widevine, at several times the memory;
 there the browser keeps its window frame, there is one tab, and closing the window quits. Building needs the
@@ -92,5 +92,5 @@ releases at launch and every 6 hours and update themselves when you quit; a buil
 - `src/clean.js`, `src/fixes.js`: hiding SoundCloud's clutter, and two WebKit playback fixes
 - `src/downloads.rs`, `src/accounts.rs`, `src/updater.rs`, `src/tray.rs`, `src/lastfm.rs`, `src/presence.rs`,
   `src/adblock.rs`: one feature each
-- `src/custom.html`: a fully custom UI built on SoundCloud's API (`UI=custom`); it lacks the newer bar's downloads,
-  tabs and settings
+- `src/custom.html` implements the default UI using SoundCloud's API.
+- `src/shell.js` and `src/shell.css` provide shared tab controls, downloads and search suggestions for both interfaces.

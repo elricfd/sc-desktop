@@ -4,10 +4,8 @@
 // blocked (adblock.rs) and the current track shown in Discord
 // (nowplaying.js -> presence.rs). Env: ADBLOCK=0 and
 // DISCORD=0 turn those off, TRACE=1 logs media/DRM/hls.js events to stdout.
-// By default the window shows soundcloud.com under our own title bar and
-// settings panel (chrome.js; settings saved in settings.json, env vars above
-// override it). UI=custom swaps SoundCloud's site for our own page
-// (custom.html), which talks to SoundCloud's API and plays streams itself.
+// The default UI (custom.html) uses SoundCloud's API and plays streams itself.
+// UI=web loads soundcloud.com under our title bar and settings (chrome.js).
 // Each stdin line is JavaScript run in the page, so tests can drive it.
 
 // Windows: no console window behind the app (closing it killed the app). Piped
@@ -113,8 +111,22 @@ thread_local! {
 
 // A tab's page: a wry webview, or on Linux the page in a browser's own app
 // window when one with Widevine is installed (browser.rs).
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 type View = wry::WebView;
+
+// Each WebView2 instance serves its own document, including on reload.
+#[cfg(target_os = "windows")]
+struct View {
+    inner: wry::WebView,
+    html: std::rc::Rc<std::cell::RefCell<Option<Vec<u8>>>>,
+}
+#[cfg(target_os = "windows")]
+impl std::ops::Deref for View {
+    type Target = wry::WebView;
+    fn deref(&self) -> &Self::Target {
+        &self.inner
+    }
+}
 #[cfg(target_os = "linux")]
 enum View {
     Wry(wry::WebView),
@@ -492,7 +504,7 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(Ev::LoadTab(id, url)) => {
                 if let Some(v) = tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
                     if custom {
-                        load_custom(v, &settings, &url);
+                        load_custom(v, &load_settings(), &url);
                     } else {
                         let _ = v.load_url(&url);
                     }
@@ -537,7 +549,7 @@ fn main() -> wry::Result<()> {
                 }
             }
             Event::UserEvent(Ev::NewTab(url, focus)) => {
-                if custom || !soundcloud_url(&url) {
+                if !soundcloud_url(&url) {
                     return;
                 }
                 // a browser's app window holds one page: a link for a new tab opens in it
@@ -707,8 +719,8 @@ fn main() -> wry::Result<()> {
                 } else if body == "tab:drawn" {
                     let _ = proxy.send_event(Ev::ShowTab(from));
                 } else if body == "chrome:ready" {
-                    // chrome.js after a load: the settings saved since the launch, and the tabs
-                    reply(&tabs, format!("window.__chromeState && window.__chromeState({}, {})", load_settings(), lastfm::status()));
+                    // New tabs can start in an already maximized window.
+                    reply(&tabs, format!("window.__chromeState && window.__chromeState({}, {}); window.__windowState && window.__windowState({{ maximized: {} }})", load_settings(), lastfm::status(), window.is_maximized()));
                     send_tabs(&tabs);
                 } else if body == "reload" || body.starts_with("reload:") {
                     // signed in or out in an embedded SoundCloud page: start over with that session;
@@ -745,6 +757,8 @@ fn main() -> wry::Result<()> {
                     let _ = proxy.send_event(Ev::NewTab(HOME.into(), true));
                 } else if let Some(url) = body.strip_prefix("tab:open:") {
                     let _ = proxy.send_event(Ev::NewTab(url.into(), false));
+                } else if let Some(path) = body.strip_prefix("tab:navigate:") {
+                    reply(&tabs, format!("window.__navigate && window.__navigate({})", serde_json::json!(path)));
                 } else if let Some(info) = body.strip_prefix("tab:info:") {
                     if let (Ok(info), Some(t)) = (serde_json::from_str::<serde_json::Value>(info), tabs.iter_mut().find(|t| t.id == from)) {
                         if let Some(path) = info["path"].as_str() {
@@ -759,6 +773,9 @@ fn main() -> wry::Result<()> {
                     // the last tab is the window
                     if tabs.len() == 1 {
                         return close(&window, &tabs, active, pending, &mut window_visible, flow);
+                    }
+                    if pending == Some(id) {
+                        pending = None;
                     }
                     // the next tab (or the one before) comes on before this one
                     // goes, or the empty window flashes in between
@@ -1056,6 +1073,18 @@ fn build_tab(
         // can show instead, so take those navigations and save the file.
         .with_navigation_handler(move |url| {
             let host = url.strip_prefix("https://").and_then(|r| r.split(['/', '?', '#']).next()).unwrap_or("");
+            // WebView2 calls this for top-level navigations only. Keep native
+            // link actions and drops from replacing the frameless app shell.
+            #[cfg(target_os = "windows")]
+            if custom && url != APP_URL && url != "about:blank" && !host.ends_with(".sndcdn.com") {
+                if soundcloud_url(&url) {
+                    let path = url[HOME.len()..].trim_start_matches('/');
+                    let _ = dl.send_event(Ev::Ipc(id, format!("tab:navigate:{path}")));
+                } else if url.starts_with("https://") {
+                    let _ = dl.send_event(Ev::Ipc(id, format!("open:{url}")));
+                }
+                return false;
+            }
             if !host.ends_with(".sndcdn.com") {
                 return true;
             }
@@ -1090,7 +1119,9 @@ fn build_tab(
         .with_devtools(cfg!(any(debug_assertions, feature = "devtools")))
         .with_back_forward_navigation_gestures(!custom)
         .with_autoplay(true);
-    if !custom {
+    if custom {
+        builder = builder.with_initialization_script_for_main_only(format!("window.__tabId = {id};"), true);
+    } else {
         // UI=web: poll now-playing from SoundCloud's DOM and overlay our bar/settings
         builder = builder
             .with_initialization_script(include_str!("nowplaying.js"))
@@ -1110,7 +1141,9 @@ fn build_tab(
         use wry::WebViewBuilderExtUnix;
         STACK.with(|s| builder.build_gtk(s.get().expect("GTK container set up in main"))).map(View::Wry)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
+    return Ok(View { inner: builder.build_as_child(window)?, html: Default::default() });
+    #[cfg(target_os = "macos")]
     builder.build_as_child(window)
 }
 
@@ -1357,30 +1390,28 @@ fn load_custom(webview: &View, settings: &serde_json::Value, initial_url: &str) 
 // and navigate there. SoundCloud's service worker (scope /) would answer that
 // navigation itself, so this webview bypasses service workers first.
 #[cfg(target_os = "windows")]
-fn load_custom(webview: &wry::WebView, settings: &serde_json::Value, initial_url: &str) {
+const APP_URL: &str = "https://soundcloud.com/__app";
+
+#[cfg(target_os = "windows")]
+fn load_custom(webview: &View, settings: &serde_json::Value, initial_url: &str) {
     use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, WebResourceRequestedEventHandler, take_pwstr};
     use windows::Win32::UI::Shell::SHCreateMemStream;
     use windows::core::{HSTRING, PWSTR};
     use wry::WebViewExtWindows;
-    const URL: &str = "https://soundcloud.com/__app";
-    // The page served at URL; replaced on every load ("reload" after a sign-in
-    // or sign-out), while the handler serving it is added only once.
-    thread_local! {
-        static HTML: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
-    }
-    let first = HTML.with(|h| h.replace(Some(custom_html(settings, initial_url).into_bytes())).is_none());
+    let html = webview.html.clone();
+    let first = html.replace(Some(custom_html(settings, initial_url).into_bytes())).is_none();
     let (wv, env) = (webview.webview(), webview.environment());
     let result = (|| -> windows::core::Result<()> {
         if first {
-            add_filter(&wv, URL)?;
+            add_filter(&wv, APP_URL)?;
             let handler = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
                 unsafe {
                     let mut uri = PWSTR::null();
                     args.Request()?.Uri(&mut uri)?;
-                    if take_pwstr(uri) == URL {
+                    if take_pwstr(uri) == APP_URL {
                         let headers = HSTRING::from("Content-Type: text/html; charset=utf-8\nCache-Control: no-store");
-                        let body = HTML.with(|h| h.borrow().as_deref().and_then(|b| SHCreateMemStream(Some(b))));
+                        let body = html.borrow().as_deref().and_then(|b| SHCreateMemStream(Some(b)));
                         args.SetResponse(&env.CreateWebResourceResponse(body.as_ref(), 200, &HSTRING::from("OK"), &headers)?)?;
                     }
                 }
@@ -1395,7 +1426,7 @@ fn load_custom(webview: &wry::WebView, settings: &serde_json::Value, initial_url
             if let Err(e) = result {
                 eprintln!("custom ui: service workers not bypassed: {e}");
             }
-            unsafe { nav.Navigate(&HSTRING::from(URL)) }
+            unsafe { nav.Navigate(&HSTRING::from(APP_URL)) }
         }));
         let then_bypass = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |_, _| unsafe {
             wv2.CallDevToolsProtocolMethod(&HSTRING::from("Network.setBypassServiceWorker"), &HSTRING::from(r#"{"bypass":true}"#), &then_navigate)

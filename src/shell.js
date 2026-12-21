@@ -6,6 +6,71 @@
   const make = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
   const DL_ICON = '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16"><path d="M8 2.5v8m0 0L4.75 7.25M8 10.5l3.25-3.25M3 13.25h10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+  // Each webview keeps its own address field. Rust supplies the other tabs.
+  function initTabs(tab) {
+    const myId = window.__tabId ?? 0, group = tab.parentElement;
+    const tabId = t => t.dataset.id ?? myId;
+    window.__tabs = ({ tabs }) => {
+      group.classList.toggle('single', tabs.length < 2);
+      const ordered = tabs.map(({ id, info }) => {
+        if (id === myId) return tab;
+        const el = make('div', 'tab');
+        el.dataset.id = id;
+        if (info.icon) el.append(Object.assign(make('img', 'tab-icon'), { alt: '', src: info.icon }));
+        const title = info.title || info.path || 'SoundCloud';
+        const select = make('button', 'tab-switch', title);
+        select.title = title;
+        const close = tab.querySelector('.tab-close').cloneNode(true);
+        close.setAttribute('aria-label', 'Close ' + title);
+        el.append(select, close);
+        return el;
+      });
+      // Do not detach a focused address field when a background tab loads.
+      for (const child of [...group.children]) if (child !== tab) child.remove();
+      const index = ordered.indexOf(tab);
+      tab.before(...ordered.slice(0, index));
+      tab.after(...ordered.slice(index + 1));
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    group.addEventListener('click', e => {
+      const t = e.target.closest('.tab');
+      if (!t) return;
+      if (e.target.closest('.tab-close')) { e.stopPropagation(); post('tab:close:' + tabId(t)); }
+      else if (t !== tab) post('tab:switch:' + t.dataset.id);
+    }, true);
+    group.addEventListener('auxclick', e => {
+      const t = e.target.closest('.tab');
+      if (e.button === 1 && t && !group.classList.contains('single')) { e.preventDefault(); post('tab:close:' + tabId(t)); }
+    });
+  }
+
+  function openInTab(e) {
+    if (!(e.type === 'auxclick' ? e.button === 1 : e.button === 0 && (/Mac/.test(navigator.platform) ? e.metaKey : e.ctrlKey))) return;
+    const a = e.target.closest?.('a[href], a[data-href]');
+    if (!a || a.dataset.href === 'undefined') return;
+    const url = new URL(a.dataset.href ? '/' + a.dataset.href : a.href, 'https://soundcloud.com/');
+    if (url.origin !== 'https://soundcloud.com') return;
+    e.preventDefault();
+    e.stopPropagation();
+    post('tab:open:' + url.href);
+  }
+
+  function hookTabActions(w) {
+    w.addEventListener('click', openInTab, true);
+    w.addEventListener('auxclick', openInTab, true);
+    const isMac = /Mac/.test(navigator.platform);
+    w.addEventListener('keydown', e => {
+      let cmd;
+      if (e.ctrlKey && e.key === 'Tab') cmd = 'cycle:' + (e.shiftKey ? -1 : 1);
+      else if ((isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        if (/^[1-9]$/.test(e.key)) cmd = 'index:' + e.key;
+        if (e.key === 't' && !window.__hostFrame) cmd = 'new';
+        if (e.key === 'w') cmd = 'close';
+      }
+      if (cmd) { e.preventDefault(); e.stopPropagation(); post('tab:' + cmd); }
+    }, true);
+  }
+
   function initScrollbar(getPlayer) {
     const thumb = document.body.appendChild(make('div', 'pocScroll'));
     let fade;
@@ -362,5 +427,5 @@
     suggest.addEventListener('click', e => { const r = e.target.closest('.pocSuggestRow'); if (r) pickRow(r); });
   }
 
-  window.__scShell = { icon, make, DL_ICON, initScrollbar, initSink, initUpdates, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
+  window.__scShell = { icon, make, DL_ICON, initTabs, hookTabActions, initScrollbar, initSink, initUpdates, initToast, renderAccountRows, initDownloads, initSearchSuggestions };
 })();

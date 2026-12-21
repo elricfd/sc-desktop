@@ -41,10 +41,67 @@
   .pocQueue__meta div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .queue__scrollable { overflow-y: auto !important; max-height: 420px; }
   .artistShortcutTile__button { cursor: pointer; }
+  body:has(#pocStories) { overflow: hidden; }
+  #pocStories { position: fixed; inset: 32px 0 0; z-index: 9990; display: grid; place-items: center; overflow: hidden; background: #101010; color: white; font: 14px/1.35 Söhne, system-ui, sans-serif; }
+  #pocStories ~ :is(.dropdownMenu, .modal) { z-index: 9991; }
+  #pocStories::before { content: ""; position: absolute; inset: -80px; z-index: -1; background: var(--story-art) center/cover; filter: blur(70px) brightness(.32); }
+  #pocStories button { display: grid; place-items: center; border: none; padding: 0; font: inherit; color: inherit; background: transparent; cursor: pointer; }
+  #pocStories button:disabled { opacity: .3; cursor: default; }
+  #pocStories button:not(:disabled):hover { background-color: #ffffff1f; }
+  #pocStories :focus-visible { outline: 2px solid white; outline-offset: -2px; }
+  #pocStories svg { width: 24px; height: 24px; fill: currentColor; }
+  #pocStories:focus { outline: none; }
+  #pocStories a { color: white; text-decoration: none; }
+  #pocStories a:hover { text-decoration: underline; }
+  #pocStories img { width: 48px; height: 48px; border-radius: 50%; background: #333; flex: none; }
+  #pocStories aside { position: absolute; left: min(5vw, 70px); inset-block: min(9vh, 80px) 0; display: flex; flex-direction: column; width: min(23vw, 300px); }
+  #pocStories h2 { margin: 0 0 18px 8px; color: inherit; font: 600 16px/1.3 Söhne, system-ui, sans-serif; }
+  .pocStories__artists { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: thin; }
+  #pocStories .pocStories__artists button { position: relative; display: flex; gap: 14px; align-items: center; text-align: left; }
+  #pocStories .artistShortcutTile__badge { position: absolute; width: 18px; height: 18px; left: 44px; top: 10px; }
+  #storyBy { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 8px; align-items: center; }
+  #storyBy img { grid-row: span 2; }
+  #pocStories .pocStories__artists button { width: fit-content; max-width: 100%; margin-bottom: 10px; box-sizing: border-box; padding: 8px 16px 8px 8px; border-radius: 40px; font-weight: 600; }
+  #pocStories .pocStories__artists button[aria-current=true] { background: #ffffff29; }
+  .pocStories__artists span, #storyBy b, #storyTitle a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pocStories__stage { width: min(400px, 100vh - 204px, 100vw - 420px); margin-left: min(12vw, 176px); }
+  #storyProgress { display: flex; gap: 4px; }
+  #storyProgress button { flex: 1; height: 20px; min-width: 0; border-radius: 3px; }
+  #storyProgress button::before { content: ""; width: 100%; height: 3px; border-radius: 2px; background: linear-gradient(to right, white var(--at, 0%), #ffffff60 var(--at, 0%)); }
+  #storyBy { margin: 6px 0 16px; }
+  #storyBy span { color: #ffffffb3; font-size: 12px; }
+  #storyCover { position: relative; aspect-ratio: 1; background: #222 var(--story-art, none) center/cover; border-radius: 8px; }
+  #pocStories .pocStories__icon { width: 44px; height: 44px; border-radius: 50%; background: #121212a6; }
+  #storyClose { position: absolute; right: 24px; top: 24px; }
+  #storyPrev, #storyNext { position: absolute; top: calc(50% - 22px); }
+  #storyPrev { right: calc(100% + 12px); }
+  #storyNext { left: calc(100% + 12px); }
+  #storyPlay { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+  #storyPlay svg { background: #000a; border-radius: 50%; padding: 12px; }
+  #storyPlay[title=Pause]:not(:hover, :focus-visible) svg { visibility: hidden; }
+  #storyTitle { position: absolute; inset: auto 8px 8px; display: flex; flex-direction: column; align-items: start; pointer-events: none; }
+  #storyTitle a { max-width: 100%; box-sizing: border-box; padding: 4px 8px; background: #000; pointer-events: auto; }
+  #pocStories #storyTitle a { font-size: 16px; font-weight: 700; }
+  #pocStories #storyTitle a:last-child { color: #aaa; }
+  #storyStatus { position: absolute; top: 12px; inset-inline: 12px; text-align: center; background: #000b; border-radius: 4px; padding: 8px; }
+  #storyStatus:empty { display: none; }
+  #storyActions { height: 44px; margin: 10px 8px 0; display: flex; gap: 8px; align-items: center; }
+  #pocStories #storyActions button { width: auto; height: 32px; padding: 0 8px; display: flex; gap: 6px; align-items: center; border-radius: 4px; font-weight: 600; }
+  #storyActions button:last-child { margin-left: auto; }
+  #pocStories #storyActions svg { width: 18px; height: 18px; }
+  #pocStories #storyActions .sc-button-selected svg { color: #f50; }
+  @media (max-width: 1280px) {
+    .pocStories__stage { margin-left: 0; }
+    #pocStories { padding-left: clamp(0px, 1150px - 100vw, 28vw); }
+    #pocStories aside { left: 24px; width: min(29vw, 280px); }
+  }
   /* Their linked .sc-artwork radius loads after the injected .image__rounded here. */
   .sc-artwork.image__rounded { border-radius: 50%; }
   /* Their menu rows are flex in a rule from a module our pages don't load. */
   .moreActions .moreActions__button.sc-button { display: flex; align-items: center; justify-content: flex-start; }
+  #linkMenu { position: fixed; z-index: 10001; padding: 4px; background: var(--header-bg); color: var(--header-text); border: 1px solid var(--hover-bg); border-radius: 6px; box-shadow: 0 4px 16px #0003; }
+  #linkMenu button { display: block; cursor: pointer; width: 100%; padding: 7px 12px; background: transparent; color: inherit; font: 13px system-ui, sans-serif; text-align: left; border: 0; border-radius: 4px; }
+  #linkMenu button:hover, #linkMenu button:focus-visible { background: var(--hover-bg); }
   /* Share modal (SoundCloud's share panel isn't on the collected pages). */
   .pocShare { display: flex; gap: 8px; align-items: center; }
   .pocCreate__row { display: flex; justify-content: space-between; align-items: center; }
@@ -102,6 +159,28 @@
   .pocMsgSet__num { opacity: .6; min-width: 16px; }
   .pocMsgSet__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pocMsgSet__more { display: inline-block; margin-top: 6px; font-size: 12px; }
+  body:has(.pocNewMessage) { overflow: hidden; }
+  .modal.pocNewMessage { position: fixed; inset: 32px 0 0; height: auto; z-index: 9999; overflow: auto; background: rgba(255,255,255,.4); overscroll-behavior: contain; }
+  .pocNewMessage .modal__closeButton { position: absolute; top: 40px; right: 40px; }
+  .pocNewMessage .modal__modal { position: relative; left: auto !important; box-sizing: border-box; margin: 76px auto 16px; padding: 16px; background: var(--header-bg); color: var(--header-text); }
+  .pocNewMessage .tabs__tabs { display: none; }
+  .pocNewMessage h2 { margin: 0 0 32px; font-size: 22px; line-height: 28px; font-weight: 700; }
+  .pocNewMessage label, .pocNewMessage #msgToLabel { display: block; margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 700; }
+  .pocNewMessage fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .pocNewMessage .sc-input { width: 100%; box-sizing: border-box; background: var(--hover-bg); }
+  body.theme-dark .pocNewMessage .sc-input { background: #303030; }
+  .pocNewMessage #msgTo { margin-bottom: 24px; }
+  .pocNewMessage #msgTo > .sc-input { display: flex; align-items: center; padding: 4px 16px; height: 38px; }
+  .pocNewMessage button#msgRecipient { display: flex; gap: 4px; align-items: center; max-width: 100%; height: 20px; padding: 0 8px; border: 0; border-radius: 4px; color: inherit; background: var(--header-bg); font-size: 12px; cursor: pointer; }
+  .pocNewMessage #msgRecipient img { border-radius: 50%; }
+  .pocNewMessage #msgRecipient svg { width: 12px; height: 12px; flex: none; }
+  .pocNewMessage :focus-visible { outline: 2px solid var(--header-text); outline-offset: 1px; }
+  .pocNewMessage #msgText { display: block; height: 96px; resize: vertical; }
+  .pocNewMessage .msgActions .sc-button { height: 32px; border-radius: 4px; }
+  .pocNewMessage .msgActions { display: flex; justify-content: space-between; gap: 8px; margin: 20px 0 0; }
+  .pocNewMessage :is(#msgPicker, #msgError):not(:empty) { margin-top: 16px; }
+  .pocNewMessage .msgChoice { display: block; width: 100%; padding: 8px; text-align: left; color: inherit; background: transparent; border: 0; cursor: pointer; }
+  .pocNewMessage .msgChoice:hover, .pocNewMessage .msgChoice:focus { background: var(--hover-bg); }
 
   /* ---- Title bar: the Electron app's header (src/header/header.css), drawn in
      the page under a transparent macOS title bar; the traffic lights sit in
@@ -123,8 +202,6 @@
   /* tab sits by the nav buttons, the right side takes the slack */
   .pocTitlebar .header-side:first-child .title-bar { flex: 0 0 8px; min-width: 8px; }
   /* Shrinks in a narrow window instead of running under the search box. */
-  .pocTitlebar .tab-group { min-width: 0; max-width: 100%; display: flex; align-items: center; height: 22px; }
-  .pocTitlebar .tab { display: flex; align-items: center; gap: 6px; width: 320px; max-width: 100%; min-width: 0; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--hover-bg); overflow: hidden; }
   .pocTitlebar .tab-icon { flex: none; width: 16px; height: 16px; }
   .pocTitlebar .tab-icon svg { width: 16px; height: 16px; display: block; }
   .pocTitlebar .tab-title, .pocTitlebar .tab-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
@@ -164,7 +241,6 @@
   .pocTitlebar .window-controls button:focus { outline: none; }
   #me { margin-left: 8px; }
   /* The tab doubles as the URL bar (Electron header.js editUrl). */
-  .pocTitlebar .tab { cursor: text; }
   .pocTitlebar .tab-url { display: none; flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
   .pocTitlebar .tab.editing .tab-title, .pocTitlebar .tab.editing .tab-path { display: none; }
   .pocTitlebar .tab.editing .tab-url { display: block; }
@@ -322,7 +398,8 @@
     <div class="title-bar"></div>
   </div>
   <div class="header-center">
-    <div class="tab-group"><div class="tab active"><div class="tab-icon" data-icon="logoIcon"></div><span class="tab-title" id="tabTitle">Library</span><span class="tab-path" id="tabPath">you/likes</span><input class="tab-url" id="tabUrl" spellcheck="false" aria-label="Address"></div></div>
+    <div class="tab-group single"><div class="tab active"><div class="tab-icon" data-icon="logoIcon"></div><span class="tab-title" id="tabTitle">Library</span><span class="tab-path" id="tabPath">you/likes</span><input class="tab-url" id="tabUrl" spellcheck="false" aria-label="Address"><button type="button" class="tab-close" title="Close Tab" aria-label="Close Tab">×</button></div></div>
+    <button type="button" class="nav-button pocNewTab" title="New Tab" aria-label="New Tab">+</button>
   </div>
   <div class="header-side">
     <div class="title-bar"></div>
@@ -507,6 +584,7 @@
   </div>
 </div>
 <audio id="audio"></audio>
+<audio id="storyAudio"></audio>
 <script>/*HLS_JS*/</script>
 <script>
 (() => {
@@ -1243,13 +1321,188 @@
     }
     ul.innerHTML = wtf.list.slice(wtf.at, wtf.at + 3).map(u => `<li class="userSuggestionList__item"><div class="userSuggestion">${userBadge(u)}</div></li>`).join('');
   }
-  // Plays an artist's new tracks (the "stories" behind their New tracks avatar).
-  async function playArtistShortcut(urn) {
-    const st = await api('/me/artist-shortcuts/stories/' + urn);
-    const ids = [...new Set((st.stories || []).map(s => s.target_urn).filter(u => u?.includes(':tracks:')).map(u => u.split(':').pop()))];
-    if (!ids.length) return status('No new tracks');
-    const byId = new Map((await api('/tracks', { ids: ids.join(',') })).map(t => [String(t.id), t]));
-    await playList(ids.map(id => byId.get(id)).filter(Boolean), 'u:' + urn);
+  // Story clips have their own timeline and never replace full tracks in the queue.
+  let stories = null;
+  function openStories(artists, first, opener) {
+    stories?.close();
+    const clip = $('storyAudio'), resume = !audio.paused;
+    if (trackLoading) { ++playSeq; trackLoading = false; }
+    const before = playSeq;
+    audio.pause();
+    const root = document.createElement('div');
+    root.id = 'pocStories';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-labelledby', 'storyHeading');
+    const avatar = u => `<img loading="lazy" alt="" ${u.avatar_url ? `src="${esc(u.avatar_url)}"` : ''}>`;
+    const button = (attrs, label, svg) => `<button type="button" class="pocStories__icon" ${attrs} aria-label="${label}" title="${label}">${svg}</button>`;
+    const arrow = dir => `<svg viewBox="0 0 24 24"><path d="${ARROW[dir]}"/></svg>`;
+    root.innerHTML = `
+      ${button('id="storyClose"', 'Close', icon('close'))}
+      <aside><h2 id="storyHeading">Latest from people you follow</h2>
+        <div class="pocStories__artists">${artists.map(({ user, has_read }, i) => `<button type="button" data-artist="${i}">${avatar(user)}${has_read ? '' : icon('shortcutBadge')}<span>${esc(user.username)}</span></button>`).join('')}</div>
+      </aside>
+      <section class="pocStories__stage">
+        <div id="storyProgress"></div>
+        <div id="storyBy"></div>
+        <div id="storyCover">
+          ${button('id="storyPrev"', 'Previous', arrow('back'))}
+          ${button('id="storyNext"', 'Next', arrow('fwd'))}
+          <button type="button" id="storyPlay" title="Play"></button>
+          <div id="storyTitle" aria-live="polite"></div>
+          <div id="storyStatus" role="status"></div>
+        </div>
+        <div id="storyActions"></div>
+      </section>`;
+    document.body.append(root);
+    $('app').inert = true;
+    const list = root.querySelector('.pocStories__artists'), cache = new Map();
+    let artist = first, at = 0, tracks = [], request = 0;
+    function stopClip() {
+      clip.onended = clip.onplay = clip.onpause = clip.ontimeupdate = clip.onerror = null;
+      clip.pause();
+      clip.removeAttribute('src');
+      clip.load();
+    }
+    function close() {
+      ++request;
+      stopClip();
+      if (resume && before === playSeq) audio.play().catch(e => log(e.message));
+      root.remove();
+      stories = null;
+      $('app').inert = false;
+      opener.focus({ preventScroll: true });
+    }
+    function move(d) {
+      if (tracks[at + d]) show(at + d);
+      else if (artists[artist + d]) select(artist + d, d < 0);
+    }
+    function arrows() {
+      $('storyPrev').disabled = !artist && !at;
+      $('storyNext').disabled = artist === artists.length - 1 && at >= tracks.length - 1;
+    }
+    async function select(i, last = false) {
+      const seq = ++request, x = artists[i], urn = x.user_urn || x.user.urn;
+      list.children[artist].removeAttribute('aria-current');
+      artist = i;
+      list.children[i].setAttribute('aria-current', 'true');
+      list.children[i].scrollIntoView({ block: 'nearest' });
+      stopClip();
+      if (tracks.length && before !== playSeq) {
+        ++playSeq;
+        trackLoading = false;
+        audio.pause();
+      }
+      at = 0;
+      tracks = [];
+      stories.progress = null;
+      arrows();
+      $('storyPlay').disabled = true;
+      $('storyPlay').innerHTML = $('storyTitle').innerHTML = $('storyActions').innerHTML = $('storyProgress').innerHTML = '';
+      $('storyBy').innerHTML = `${avatar(x.user)}<b>${esc(x.user.username)}</b><span></span>`;
+      root.style.removeProperty('--story-art');
+      $('storyStatus').textContent = 'Loading…';
+      try {
+        if (!cache.has(urn)) {
+          const st = await api('/me/artist-shortcuts/stories/' + urn);
+          if (seq !== request) return;
+          const posts = new Map();
+          for (const post of st.stories || []) {
+            const id = urnId(post.target_urn);
+            if (post.target_urn?.includes(':tracks:') && !posts.has(id)) posts.set(id, post);
+          }
+          if (!posts.size) { $('storyStatus').textContent = 'No new tracks'; return; }
+          const items = await fullTracks([...posts.keys()].map(id => ({ id }))).catch(() => []);
+          if (seq !== request) return;
+          const full = new Map(items.map(t => [t.id, t]));
+          const list = Array.from(posts, ([id, post]) => ({ track: full.get(id) || post.snippeted_track, post })).filter(x => x.track);
+          if (!list.length) throw new Error('No tracks available');
+          cache.set(urn, list);
+        }
+        tracks = cache.get(urn);
+        $('storyProgress').innerHTML = tracks.map(({ track }) => `<button type="button" title="${esc(track.title)}"></button>`).join('');
+        show(last ? tracks.length - 1 : 0);
+      } catch {
+        if (seq === request) $('storyStatus').textContent = 'Couldn’t load tracks. Select the artist to retry.';
+      }
+    }
+    function show(k) {
+      const { track: t, post } = tracks[k], seq = ++request;
+      stopClip();
+      at = k;
+      arrows();
+      $('storyStatus').textContent = '';
+      $('storyPlay').disabled = true;
+      $('storyPlay').innerHTML = '';
+      const date = post.created_at || t.created_at || t.display_date;
+      $('storyBy').lastElementChild.textContent = (post.type === 'track-repost' ? 'reposted a track' : 'posted a track') + (date ? ' • ' + ago(date) : '');
+      root.style.setProperty('--story-art', `url("${art(t, 't500x500')}")`);
+      $('storyTitle').innerHTML = link(trackPath(t), '', esc(t.title), t.title) + link(t.user?.permalink, '', esc(t.user?.username));
+      Array.from($('storyProgress').children).forEach((b, j) => b.style.setProperty('--at', j < k ? '100%' : '0%'));
+      stories.progress = $('storyProgress').children[k];
+      $('storyActions').innerHTML =
+        button(`data-like="${esc(t.id)}"`, 'Like', icon('soundLike') || icon('like')) +
+        button(`data-repost="${esc(t.id)}"`, 'Repost', icon('repost') || '<svg viewBox="0 0 24 24"><path d="M6 5l5 5H7v6h5v2H5v-8H1zm12 14l-5-5h4V8h-5V6h7v8h4z"/></svg>') +
+        button('id="storyAdd"', 'Add to playlist', icon('addtoset') || '<svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg>') +
+        button(`data-more="${esc(remember(t))}" aria-haspopup="true"`, 'More', icon('more'));
+      for (const [attr, n, selected] of [['like', t.likes_count, likedIds.has(t.id)], ['repost', t.reposts_count, repostedIds.has(t.id)]]) {
+        const b = $('storyActions').querySelector(`[data-${attr}]`);
+        b.classList.toggle('sc-button-selected', selected);
+        b.setAttribute('aria-pressed', String(selected));
+        if (n != null) {
+          const label = window.__scShell.make('span', 'sc-button-label', count(n));
+          label.setAttribute('aria-hidden', 'true');
+          b.append(label);
+        }
+      }
+      $('storyAdd').onclick = () => openAddToPlaylist(t);
+      const sample = post.snippeted_track;
+      const source = sample?.media?.transcodings?.find(x => x.format.protocol === 'progressive');
+      if (source) {
+        if (before !== playSeq) { ++playSeq; trackLoading = false; audio.pause(); }
+        stories.clip = clip;
+        clip.volume = audio.volume;
+        clip.muted = audio.muted;
+        clip.onplay = clip.onpause = paintPlayState;
+        clip.ontimeupdate = () => {
+          if (clip.duration) stories.progress.style.setProperty('--at', 100 * clip.currentTime / clip.duration + '%');
+        };
+        clip.onended = () => move(1);
+        clip.onerror = () => stories.error();
+        api(source.url, { track_authorization: sample.track_authorization }).then(stream => {
+          if (seq !== request) return;
+          clip.src = stream.url;
+          $('storyPlay').disabled = false;
+          return clip.play();
+        }).catch(() => {
+          if (seq === request) { $('storyPlay').disabled = false; stories.error(); }
+        });
+        return;
+      }
+      // Older responses only carry a track URN.
+      stories.clip = null;
+      play(previewTrack(t)[1]).catch(() => {
+        if (seq === request) { trackLoading = false; stories.error(); }
+      }).finally(() => {
+        if (seq !== request) return;
+        $('storyPlay').disabled = false;
+        paintPlayState();
+      });
+    }
+    stories = { close, move, error() { if (tracks.length) $('storyStatus').textContent = 'Couldn’t play this track'; } };
+    list.onclick = e => { const b = e.target.closest('button'); if (b) select(Number(b.dataset.artist)); };
+    $('storyProgress').onclick = e => { if (e.target.matches('button')) show(Array.from(e.currentTarget.children).indexOf(e.target)); };
+    $('storyPrev').onclick = () => move(-1);
+    $('storyNext').onclick = () => move(1);
+    $('storyPlay').onclick = () => {
+      if ($('storyStatus').textContent) return show(at);
+      if (!stories.clip) return togglePlay();
+      if (clip.paused) clip.play().catch(() => stories?.error()); else clip.pause();
+    };
+    $('storyClose').onclick = close;
+    root.onclick = e => { if (e.target === root) close(); };
+    root.tabIndex = -1;
+    root.focus();
+    select(first);
   }
   async function renderSidebar(token) {
     const side = $('sidebar');
@@ -1267,13 +1520,14 @@
       paintWhoToFollow().catch(err => status('Error: ' + err.message)),
     ]);
     if (token !== viewToken) return;
-    gallery(side.querySelector('.tileGallery'), shortcuts.collection.filter(x => x.user).map((x, k) => {
+    const artists = shortcuts.collection.filter(x => x.user);
+    gallery(side.querySelector('.tileGallery'), artists.map((x, k) => {
       const s = document.createElement('div');
       s.className = 'tileGallery__sliderPanelSlide';
       s.dataset.tileIndex = k;
       s.innerHTML = `<div class="artistShortcutTile"><button type="button" class="artistShortcutTile__button" title="${esc(x.user.username)}"><div class="artistShortcutTile__avatar">${x.has_read ? '' : `<div>${icon('shortcutBadge')}</div>`}<div class="g-avatar-badge userAvatarBadge"><div class="g-avatar-badge-body"><div class="g-avatar-badge-avatar"><div class="image image__lightOutline sc-artwork-8x sc-artwork image__rounded m-loaded">${artSpan((x.user.avatar_url || '').replace('-large.', '-t200x200.'), 'sc-artwork-8x image__rounded')}</div></div></div></div></div>
         <div class="artistShortcutTile__username"><span class="sc-type-small sc-text-h4"><span class="sc-truncate">${esc(x.user.username)}</span></span></div></button></div>`;
-      s.querySelector('button').onclick = () => playArtistShortcut(x.user_urn || x.user.urn).catch(err => status('Error: ' + err.message));
+      s.querySelector('button').onclick = e => openStories(artists, k, e.currentTarget);
       return s;
     }));
     const rows = (list, ul, cls) => $(ul).append(...list.slice(0, 3).filter(t => t.kind === 'track').map(t => soundBadge(...previewTrack(t), cls)));
@@ -1427,13 +1681,14 @@
           ${[u.full_name, [u.city, u.country_code].filter(Boolean).join(', ')].filter(Boolean).map(t => `<h3 class="profileHeaderInfo__additional g-type-shrinkwrap-block g-type-shrinkwrap-large-secondary sc-mt-1x">${esc(t)}</h3>`).join('')}</div></div></div>
       <div class="profileHeaderBackground" id="profBanner" style="background:linear-gradient(315deg,#8a8f8c 0%,#2e2f2c 100%)"></div></div></div>
       <div class="l-vertical-bar"><div class="userInfoBar sc-px-2x"><div class="userInfoBar__tabs"><ul class="profileTabs g-tabs g-tabs-medium">${tabs}</ul></div>
-        <div class="userInfoBar__buttons"><div class="sc-button-group">${u.station_permalink ? link('discover/sets/' + u.station_permalink, 'sc-button-startstation sc-button-secondary sc-button sc-button-medium sc-button-responsive', `<div>${icon('profStation') || icon('station')}</div><span class="sc-button-label">Station</span>`, 'Go to station') : ''}${own ? '' : `<button type="button" data-follow="${u.id}" class="sc-button-follow sc-button sc-button-medium sc-button-responsive sc-button-cta sc-button-primary${following ? ' sc-button-selected' : ''}" title="Follow"><div>${icon('follow')}</div><span class="sc-button-label">${following ? 'Following' : 'Follow'}</span></button>`}<button type="button" id="profShare" class="sc-button-share sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Share"><div>${icon('share')}</div><span class="sc-button-label">Share</span></button>${own ? `<button type="button" id="profEdit" class="sc-button-edit editProfileButton sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Edit"><div>${icon('edit')}</div><span class="sc-button-label">Edit</span></button>` : link('messages/' + u.id, 'sc-button-secondary sc-button sc-button-medium sc-button-icon sc-button-responsive sc-button-message', `<div>${icon('message') || icon('envelope')}</div><span class="sc-button-label sc-visuallyhidden">Message</span>`, 'Send a message')}</div></div></div></div>
+        <div class="userInfoBar__buttons"><div class="sc-button-group">${u.station_permalink ? link('discover/sets/' + u.station_permalink, 'sc-button-startstation sc-button-secondary sc-button sc-button-medium sc-button-responsive', `<div>${icon('profStation') || icon('station')}</div><span class="sc-button-label">Station</span>`, 'Go to station') : ''}${own ? '' : `<button type="button" data-follow="${u.id}" class="sc-button-follow sc-button sc-button-medium sc-button-responsive sc-button-cta sc-button-primary${following ? ' sc-button-selected' : ''}" title="Follow"><div>${icon('follow')}</div><span class="sc-button-label">${following ? 'Following' : 'Follow'}</span></button>`}<button type="button" id="profShare" class="sc-button-share sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Share"><div>${icon('share')}</div><span class="sc-button-label">Share</span></button>${own ? `<button type="button" id="profEdit" class="sc-button-edit editProfileButton sc-button-secondary sc-button sc-button-medium sc-button-responsive" title="Edit"><div>${icon('edit')}</div><span class="sc-button-label">Edit</span></button>` : `<button type="button" id="profMessage" class="sc-button-secondary sc-button sc-button-medium sc-button-icon sc-button-responsive sc-button-message" title="Send a message"><div>${icon('message') || icon('envelope')}</div><span class="sc-button-label sc-visuallyhidden">Message</span></button>`}</div></div></div></div>
       <div class="l-fluid-fixed"><div class="l-main l-user-main sc-border-light-right"><div class="userMain"><div class="userMain__content"><div class="userStream lazyLoadingList">
         ${tab === '' ? '<h3 class="userstream__header sc-px-2x sc-py-1x sc-mt-2x sc-text-h2">Recent</h3>' : ''}<div class="userStream__list">${tab === 'albums' || tab === 'sets' ? '<div class="badgeList"><ul class="lazyLoadingList__list sc-list-nostyle sc-clearfix" id="plist"></ul></div>' : '<ul class="soundList sc-list-nostyle" id="plist"></ul>'}</div><div class="lazyLoadingList__sentinel"></div></div></div></div></div>
         <div class="l-sidebar-right l-user-sidebar-right"><div class="userSidebar sc-clearfix" id="profSidebar"></div></div></div></div>`;
     if (banner) profileBanner($('profBanner'), banner.replace(/-original\.(\w+)$/, '-t2480x520.$1'));
     $('profShare').onclick = () => openShare(u);
     if (own) $('profEdit').onclick = () => openEditProfile(u);
+    else $('profMessage').onclick = e => messageUser(u, e.currentTarget);
     const list = $('plist');
     const fromStream = (page, first) => {
       const items = page.collection.filter(x => x.track && (x.type || 'track').startsWith('track'));
@@ -1689,7 +1944,7 @@
             </div>
             ${own ? '' : `<div class="pocTrackArtistBtns">
               <button type="button" data-follow="${u.id}" class="pocTrackFollow${following ? ' sc-button-selected' : ''}"><span class="sc-button-label">${following ? 'Following' : 'Follow'}</span></button>
-              ${link('messages/' + u.id, 'pocTrackMsg', 'Message')}
+              <button type="button" id="trackMessage" class="pocTrackMsg">Message</button>
             </div>`}
           </div>
           <div class="pocTrackStats">
@@ -1718,6 +1973,7 @@
     };
     $('trackHeroPlay').onclick = () => toggleOrPlay(trackIdx);
     $('trackShare').onclick = () => openShare(t);
+    if (!own) $('trackMessage').onclick = e => messageUser(u, e.currentTarget);
     $('trackAddSet').onclick = () => openAddToPlaylist(t);
     $('trackDl').onclick = () => startDownload(t.permalink_url);
     $('trackDescToggle')?.addEventListener('click', e => {
@@ -1975,6 +2231,133 @@
   const otherOf = c => { const ids = String(c.id).split(':'); return ids.find(x => x !== String(me.id)) ?? ids[0]; };
   const partner = c => c.users?.find(u => String(u.id) !== String(me.id)) || c.users?.[0] || {};
   const convPath = other => `/users/${me.id}/conversations/${encodeURIComponent(other)}`;
+  const sendMessage = (other, contents) => api(convPath(other), {}, true, 'POST', { contents });
+
+  async function messageUser(u, button) {
+    const token = viewToken;
+    button.disabled = true;
+    // A missing conversation can return 502, but its message list is empty.
+    let hasHistory;
+    try {
+      const messages = await api(convPath(u.id) + '/messages', { limit: 1, linked_partitioning: 1 });
+      hasHistory = messages.collection.length > 0;
+    } catch {
+      if (token === viewToken) window.__downloadStatus?.('Couldn’t check your messages. Please try again.');
+      return;
+    } finally { button.disabled = false; }
+    if (token !== viewToken || modalEl || !button.isConnected) return;
+    if (hasHistory) return go('messages/' + u.id);
+    openNewMessage(u, button);
+  }
+
+  function openNewMessage(recipient, button) {
+    const required = '<span class="pocEdit__required">*</span>';
+    const m = openModal([], `<h2 id="msgTitle">New message</h2>
+      <fieldset>
+        <div id="msgToLabel">To ${required}</div>
+        <div id="msgTo" role="group" aria-labelledby="msgToLabel"></div>
+        <label for="msgText">Write your message and add tracks or playlists ${required}</label>
+        <textarea id="msgText" class="sc-input sc-input-medium" required></textarea>
+        <div class="msgActions">
+          <button type="button" id="msgAdd" class="sc-button sc-button-secondary sc-button-medium" aria-expanded="false" aria-controls="msgPicker">Add track or playlist</button>
+          <button type="button" id="msgSend" class="sc-button sc-button-primary sc-button-medium" disabled>Send</button>
+        </div>
+        <div id="msgPicker"></div>
+        <div id="msgError" role="alert"></div>
+      </fieldset>`, 650);
+    m.classList.add('pocNewMessage');
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    m.setAttribute('aria-labelledby', 'msgTitle');
+    m.returnFocus = button;
+    const to = $('msgTo'), text = $('msgText'), add = $('msgAdd'), send = $('msgSend'), picker = $('msgPicker');
+    const fields = m.querySelector('fieldset'), error = $('msgError');
+    const update = () => { send.disabled = !recipient || !text.value.trim(); };
+    function selectUser(u) {
+      recipient = u;
+      update();
+      to.innerHTML = `<div class="sc-input sc-input-medium"><button type="button" id="msgRecipient" aria-label="Remove ${esc(u.username)}">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" width="16" height="16" alt="">` : ''}<span class="sc-truncate">${esc(u.username)}</span>${icon('close')}</button></div>`;
+      $('msgRecipient').onclick = () => {
+        recipient = null;
+        update();
+        search(to, true);
+      };
+      text.focus();
+    }
+    function search(container, users) {
+      const hint = users ? 'Search for a person' : 'Search tracks and playlists or paste a SoundCloud link';
+      container.innerHTML = `<input class="sc-input sc-input-medium" type="search" ${users ? 'id="msgRecipient"' : ''} aria-label="${hint}" placeholder="${hint}"><div aria-live="polite"></div>`;
+      const input = container.firstElementChild, results = container.lastElementChild;
+      input.focus();
+      let timer;
+      input.oninput = () => {
+        clearTimeout(timer);
+        results.replaceChildren();
+        const q = input.value.trim();
+        if (!q) return;
+        timer = setTimeout(async () => {
+          if (!input.isConnected) return;
+          const url = !users && (audibleScUrl(q)?.url || isShortScUrl(q));
+          let items;
+          try {
+            items = url ? [{ title: url, permalink_url: url }] :
+              (await api(users ? '/search/users' : '/search', { q, limit: 12 })).collection.filter(x => users
+                ? x.id && x.id !== me.id
+                : ['track', 'playlist'].includes(x.kind) && x.permalink_url);
+          } catch { items = null; }
+          if (!input.isConnected || q !== input.value.trim()) return;
+          results.textContent = !items ? 'Search failed. Please try again.' : !items.length ? 'No results' : '';
+          for (const item of items?.slice(0, 5) || []) {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.className = 'msgChoice sc-truncate';
+            choice.textContent = users ? `${item.username} (@${item.permalink})` : [item.user?.username, item.title].filter(Boolean).join(' · ');
+            choice.onclick = () => {
+              if (users) return selectUser(item);
+              // The conversation renderer expands these links into playable previews.
+              text.value += (text.value ? '\n' : '') + item.permalink_url;
+              add.click();
+              text.focus();
+              update();
+            };
+            results.append(choice);
+          }
+        }, 200);
+      };
+      input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) results.firstElementChild?.click(); };
+    }
+    add.onclick = () => {
+      const show = !picker.childElementCount;
+      add.setAttribute('aria-expanded', String(show));
+      if (show) search(picker, false);
+      else picker.replaceChildren();
+    };
+    text.oninput = update;
+    send.onclick = async () => {
+      if (fields.disabled || !recipient || !text.value.trim()) return;
+      m.querySelector('.modal__closeButton').focus({ preventScroll: true });
+      fields.disabled = true;
+      error.textContent = '';
+      try {
+        await sendMessage(recipient.id, text.value.trim());
+        if (m === modalEl) closeModal();
+        window.__downloadStatus?.('Message sent');
+      } catch {
+        fields.disabled = false;
+        error.textContent = 'Couldn’t send your message. Please try again.';
+        if (m === modalEl) text.focus();
+        else window.__downloadStatus?.(error.textContent);
+      }
+    };
+    m.onkeydown = e => {
+      if (e.key !== 'Escape') e.stopPropagation();
+      if (e.key !== 'Tab') return;
+      const buttons = m.querySelectorAll('button:enabled, input:enabled, textarea:enabled');
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (e.target === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    };
+    selectUser(recipient);
+  }
   function convBadge(c) {
     const u = partner(c), at = c.last_message?.sent_at || c.started_at;
     return `<div class="notificationBadge__linkContainer">${link('messages/' + otherOf(c), 'notificationBadge__link', '')}<article class="notificationBadge m-small"><div class="notificationBadge__row">
@@ -2242,8 +2625,7 @@
     if (other) await showConversation(other, token);
   }
   async function showConversation(other, token) {
-    // No conversation yet (Message on someone you haven't written to): its GET
-    // fails (502); show them with an empty thread, the first send starts it.
+    // Direct links can still point to a conversation that doesn't exist yet.
     const [c, msgs] = await Promise.all([
       api(convPath(other)).catch(() => null),
       api(convPath(other) + '/messages', { limit: 50, linked_partitioning: 1 }).catch(() => ({ collection: [] })),
@@ -2268,7 +2650,7 @@
       const text = $('msgText').value.trim();
       if (!text) return;
       $('msgSend').disabled = true;
-      try { await api(convPath(other), {}, true, 'POST', { contents: text }); $('msgText').value = ''; await showConversation(other, token); }
+      try { await sendMessage(other, text); $('msgText').value = ''; await showConversation(other, token); }
       catch (err) { status('Error: ' + err.message); if ($('msgSend')) $('msgSend').disabled = false; }
     };
   }
@@ -2283,6 +2665,7 @@
   function prepFrame(w) {
     if (w.__pocPrep || !w.document.documentElement) return;
     w.__pocPrep = true;
+    window.__scShell.hookTabActions(w);
     // promotions etc.: the init script misses frames that keep their about:blank window (WebView2)
     try { w.eval(window.__cleanJs || ''); } catch {}
     const st = w.document.createElement('style');
@@ -2392,6 +2775,7 @@
       // Redirects while loading replace this entry; later moves are new entries.
       if (Date.now() - born < 4000) navStack[navIndex] = now; else { navStack.splice(++navIndex, Infinity, now); paintNav(); }
       $('tabPath').textContent = now;
+      reportTab();
     }, 50);
     const top = Object.keys(EMBED_TITLES).find(k => path === k || path.startsWith(k + '/') || path.startsWith(k + '?'));
     return { title: EMBED_TITLES[top] || 'SoundCloud', nav: '' };
@@ -2467,7 +2851,7 @@
 
   // --- The "more" menu: SoundCloud's dropdownMenu / moreActions markup.
   let menuEl = null;
-  function closeMenu() { menuEl?.remove(); menuEl = null; }
+  function closeMenu() { const menu = menuEl; menuEl = null; menu?.remove(); }
   function openMenu(btn, x, short) {
     closeMenu();
     if (!x) return;
@@ -2581,6 +2965,7 @@
   function closeModal() {
     if (modalEl?.previewUrl) URL.revokeObjectURL(modalEl.previewUrl);
     modalEl?.remove();
+    modalEl?.returnFocus?.focus({ preventScroll: true });
     modalEl = null;
   }
   function openModal(tabs, body, width = 550) {
@@ -3013,6 +3398,11 @@
     $('toggle').classList.toggle('playing', !audio.paused);
     $('toggle').title = audio.paused ? 'Play current' : 'Pause current';
     $('badge').classList.toggle('paused', audio.paused);
+    if (stories && !$('storyPlay').disabled) {
+      const paused = (stories.clip || audio).paused;
+      $('storyPlay').title = paused ? 'Play' : 'Pause';
+      $('storyPlay').innerHTML = paused ? icon('tilePlay') : TILE_PAUSE;
+    }
   }
   function toggleOrPlay(i) {
     if (current()?.id === queue[i]?.id) return audio.paused ? audio.play() : audio.pause();
@@ -3071,7 +3461,7 @@
     // the preview rather than nothing, as soundcloud.com's own player does.
     const preview = t.media.transcodings.filter(x => x.snipped);
     const pick = playable(full) || playable(preview);
-    if (!pick) { trackLoading = false; return status(`No playable stream for “${t.title}”`); }
+    if (!pick) { trackLoading = false; stories?.error(); return status(`No playable stream for “${t.title}”`); }
     trackDur = pick.snipped ? 30 : (t.full_duration || t.duration || 0) / 1000;
     if (pick.snipped) window.__downloadStatus?.('Go+ preview — a Go+ account plays the full track');
     const stream = await api(pick.url, { track_authorization: t.track_authorization });
@@ -3135,9 +3525,13 @@
       hls.attachMedia(audioEl);
     }
     if (startFraction && !isHls) audio.addEventListener('loadedmetadata', () => seekTo(startFraction), { once: true });
-    audio.play().catch(e => log('play() rejected: ' + e.message));
+    audio.play().catch(e => {
+      if (seq === playSeq && e.name !== 'AbortError') stories?.error();
+      log('play() rejected: ' + e.message);
+    });
   }
   const step = d => {
+    if (stories) return stories.move(d);
     let next = pos + d;
     if (repeat === 'all') next = (next + order.length) % order.length;
     if (next < 0 || next >= order.length) return;
@@ -3164,6 +3558,7 @@
         if (b.classList.contains('sc-button-selected') === on) continue;
         const label = b.querySelector('.sc-button-label');
         if (label && /^\d+$/.test(label.textContent)) label.textContent = Number(label.textContent) + (on ? 1 : -1);
+        if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(on));
         b.classList.toggle('sc-button-selected', on); b.title = on ? onTitle : offTitle;
       }
     }
@@ -3250,6 +3645,7 @@
     barPx = px;
     const pct = f * 100 + '%';
     $('bar').style.width = pct; $('handle').style.left = pct;
+    if (!stories?.clip) stories?.progress?.style.setProperty('--at', pct);
   };
   function seekTo(f) {
     if (!audio.duration) return;
@@ -3281,6 +3677,7 @@
   })();
   audio.volume = volumeState.level; audio.muted = volumeState.muted;
   function paintVolume() {
+    if (stories?.clip) { stories.clip.volume = audio.volume; stories.clip.muted = audio.muted; }
     const v = audio.muted ? 0 : audio.volume;
     $('volProgress').style.height = v * 120 + 'px';
     $('volHandle').style.top = 10 + (1 - v) * 120 + 'px';
@@ -3353,6 +3750,7 @@
   audio.addEventListener('error', () => {
     trackLoading = false;
     if (audio.failover()) return log('full track failed — playing the preview');
+    stories?.error();
     log(`audio error ${audio.error?.code} ${audio.error?.message}`);
   });
 
@@ -3405,6 +3803,43 @@
     onPick: path => go(path),
     leadingSlash: false,
   });
+  // Native "Open Link" bypasses the router and replaces the title bar.
+  document.addEventListener('contextmenu', e => {
+    const a = e.target.closest('a[data-href], a[data-external]');
+    const path = a?.dataset.href;
+    const url = path ? 'https://soundcloud.com/' + path : a?.dataset.external;
+    if (!url || path === 'undefined') return;
+    e.preventDefault();
+    closeMenu();
+    const menu = document.createElement('div');
+    menuEl = menu;
+    menu.id = 'linkMenu';
+    menu.owner = a;
+    const action = (label, run) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => { closeMenu(); a.focus({ preventScroll: true }); run(); };
+      menu.append(b);
+    };
+    if (path) {
+      action('Open Link', () => go(path));
+      action('Open Link in New Tab', () => window.ipc?.postMessage('tab:open:' + url));
+    } else action('Open Link in Browser', () => window.ipc?.postMessage('open:' + url));
+    action('Copy Link', () => copyLink(url));
+    document.body.append(menu);
+    menu.style.left = Math.max(4, Math.min(e.clientX, innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.max(32, Math.min(e.clientY, innerHeight - menu.offsetHeight - 4)) + 'px';
+    menu.firstElementChild.focus({ preventScroll: true });
+    menu.onmousedown = ev => ev.preventDefault(); // WebKit clicks can blur the menu before click
+    menu.onfocusout = ev => { if (!menu.contains(ev.relatedTarget) && menu === menuEl) closeMenu(); };
+    menu.onkeydown = ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') { closeMenu(); a.focus({ preventScroll: true }); }
+      if (ev.key === 'ArrowDown') (ev.target.nextElementSibling || menu.firstElementChild).focus();
+      if (ev.key === 'ArrowUp') (ev.target.previousElementSibling || menu.lastElementChild).focus();
+      if (ev.key.startsWith('Arrow')) ev.preventDefault();
+    };
+  });
   // Every in-app link carries its route in data-href; other links never navigate the page.
   document.addEventListener('click', e => {
     const a = e.target.closest('a');
@@ -3421,13 +3856,17 @@
   const navStack = [window.__initialPath || 'discover'];
   let navIndex = 0;
   const pathNow = () => navStack[navIndex];
+  function reportTab() {
+    window.ipc?.postMessage('tab:info:' + JSON.stringify({ title: $('tabTitle').textContent, path: pathNow() }));
+  }
+  window.__navigate = path => go(path || 'discover');
   async function route(force = false) {
     const path = pathNow();
     const search = path.startsWith('search') && new URLSearchParams(path.split('?')[1] || '').get('q');
     $('tabPath').textContent = search ? 'search?q=' + search : path;
     $('searchForm').q.value = search || '';
     $('refreshBtn').classList.add('refreshing');
-    closeMenu(); closeModal(); closeUserCard();
+    closeMenu(); closeModal(); closeUserCard(); stories?.close();
     const pending = render(path, force);
     const token = viewToken;
     try {
@@ -3440,9 +3879,13 @@
     } catch (err) {
       if (token !== viewToken) return;
       status('Error: ' + err.message);
+      $('tabTitle').textContent = 'SoundCloud';
       newView().innerHTML = `<p class="sc-text-secondary sc-p-4x">Couldn’t load this page: ${esc(err.message)}</p>`;
     } finally {
-      if (token === viewToken) $('refreshBtn').classList.remove('refreshing');
+      if (token === viewToken) {
+        $('refreshBtn').classList.remove('refreshing');
+        reportTab();
+      }
     }
   }
   const paintNav = () => {
@@ -3540,6 +3983,12 @@
     return /\s/.test(path) ? 'search?q=' + encodeURIComponent(path) : path || 'discover';
   };
   const tabEl = document.querySelector('.pocTitlebar .tab'), urlInput = $('tabUrl');
+  window.__scShell.initTabs(tabEl);
+  const newTab = document.querySelector('.pocNewTab');
+  newTab.innerHTML = window.__scShell.icon('M8 3.5v9M3.5 8h9');
+  newTab.onclick = () => window.ipc?.postMessage('tab:new');
+  tabEl.querySelector('.tab-close').innerHTML = window.__scShell.icon('M11 5L5 11m6 0L5 5');
+  window.__scShell.hookTabActions(window);
   function editUrl() {
     if (tabEl.classList.contains('editing')) return;
     tabEl.classList.add('editing');
@@ -3560,7 +4009,8 @@
   $('trayHint').hidden = !isLinux;
   $('dlOpenFolder').onclick = () => window.ipc?.postMessage('downloads:open-folder');
   $('sinkSettings').hidden = !window.__sink;
-  window.__scShell.initSink($('sinkSelect'), v => { settings.audioOutput = v; window.ipc?.postMessage('settings:' + JSON.stringify(settings)); })(settings.audioOutput);
+  const syncSink = window.__scShell.initSink($('sinkSelect'), v => { settings.audioOutput = v; window.ipc?.postMessage('settings:' + JSON.stringify(settings)); });
+  syncSink(settings.audioOutput);
   accountRows(document.querySelector('.pocAccountsList'), 'pocAccountsItem');
   window.__openSettings = () => toggleSettings(true); // the tray's Settings
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -3650,6 +4100,17 @@
     if (st.state === 'connected') { $('lfmSecret').value = ''; if (!settings.lastfm) document.querySelector('[data-setting="lastfm"]').click(); }
   };
   window.__lastfmStatus(lastfm);
+  window.__chromeState = (saved, fm) => {
+    Object.assign(settings, saved);
+    syncSink(settings.audioOutput);
+    for (const el of document.querySelectorAll('[data-setting]')) {
+      const value = settings[el.dataset.setting];
+      if (el.type === 'checkbox') el.checked = !!value; else el.value = value;
+    }
+    applySettings();
+    window.__lastfmStatus(fm);
+  };
+  window.ipc?.postMessage('chrome:ready');
   // with the app's key the fields are an option, without it the only way
   $('lfmOwn').open = !lastfm.builtin;
   $('lfmOwn').classList.toggle('lfmOwn--only', !lastfm.builtin);
@@ -3667,11 +4128,21 @@
       if (cmd) { e.preventDefault(); cmd(); }
       return;
     }
-    if (e.key === 'Escape' && (menuEl || modalEl)) { closeMenu(); closeModal(); return; }
+    if (e.key === 'Escape' && menuEl) return closeMenu();
+    if (e.key === 'Escape' && modalEl) return closeModal();
     if (e.key === 'Escape' && $('settings').classList.contains('visible')) return toggleSettings(false);
     if (e.target.closest?.('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
-    if (k === ' ') togglePlay();
+    const viewer = !modalEl && !menuEl && stories;
+    if (k === ' ' && e.target.closest?.('#pocStories button, #titlebar button')) return;
+    if (viewer && k === 'Escape') viewer.close();
+    else if (viewer && (k === 'ArrowRight' || k === 'ArrowLeft')) viewer.move(k === 'ArrowRight' ? 1 : -1);
+    else if (viewer && k === ' ') $('storyPlay').click();
+    else if (viewer && k.toLowerCase() === 'l') $('storyActions').querySelector('[data-like]')?.click();
+    else if (viewer && k.toLowerCase() === 'r') $('storyActions').querySelector('[data-repost]')?.click();
+    else if (viewer && k.toLowerCase() === 'm') toggleMute();
+    else if (viewer) return;
+    else if (k === ' ') togglePlay();
     else if (/^[0-9]$/.test(k)) seekTo(Number(k) / 10);
     else if (k === 'ArrowRight' && e.shiftKey) step(1);
     else if (k === 'ArrowLeft' && e.shiftKey) step(-1);
